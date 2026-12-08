@@ -90,3 +90,10 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 ## 👥 Hak Cipta & Penafian
 * **Hak Cipta © 2026 Institut Teknologi Unggas, JPV.**
 * Sistem ini menegaskan polisi tanpa ejen/orang tengah. Segala urus niaga dan bayaran hanya dilakukan secara bersemuka semasa pengambilan produk di lokasi Masjid Tanah, Melaka.
+
+## 🔗 Isi Automatik Google Form (Dis 2026)
+- Pengguna mendaftar / log masuk di https://stpuitu.github.io/daftar/ (Google Sign-In). Profil disimpan dalam `localStorage` kunci `stpu_profil` (origin sama).
+- `urlIsiAuto()` dalam `index.html` menambah `usp=pp_url&entry.…` pada pautan 6 Google Form produk: nama `1876663007`, IC `1668365068`, alamat `2035230966`, telefon `2107631373` (Telur Ayam Kampung Bernas: `1375411851`).
+- Jika ID medan borang berubah, kemas kini ID dalam `urlIsiAuto()`. Tiada profil → borang dibuka kosong seperti biasa.
+- Had: Google Form tidak boleh disekat; kotak "Record e-mail" ialah tetapan borang dan tidak boleh diisi automatik.
+- Cache service worker: `stpu-cache-v6`.
