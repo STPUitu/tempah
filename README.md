@@ -29,7 +29,7 @@ stpuitu.github.io/tempah (PWA, index.html)
   |  - Senarai Produk -> Google Forms (tempahan)
   |  - Semakan Status -> fetch() ke Apps Script API
   v
-/exec?action=semak&ic=xxxxx  (Code.gs, doGet)
+/exec?action=semak&ic=xxxxx&tel4=nnnn  (Code.gs, doGet)
   |
   v
 Google Sheets (6 produk) -> JSON { ok, results: [...] }
@@ -101,4 +101,4 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 ## 🛡️ Semakan Tempahan (Dis 2026)
 - `?action=semak&ic=` kini dihadkan: 8 semakan setiap IC dan 300 semakan keseluruhan bagi tetingkap 10 minit (`RATE_PER_IC`, `RATE_GLOBAL`, `RATE_WINDOW` dalam `Code.gs`). Melebihi had → `ok:false` + mesej "Terlalu banyak cubaan".
 - `MASK_PII=true` kini turut menutup nama (`AH•• BI•• AL••`) dan nota (10 aksara pertama), selain e-mel, telefon dan alamat. `slipUrl` dikekalkan kerana pembeli memerlukan pautan slip.
-
+- **Kunci kedua semakan (Dis 2026, GAS v34):** `?action=semak` kini wajib `tel4` = 4 digit akhir no. telefon yang digunakan dalam borang tempahan. Tanpa `tel4` tepat 4 digit → `ok:false`; `tel4` salah → `ok:true, results:[]` (sama seperti tiada rekod, tidak mendedahkan IC wujud). Cache dikunci mengikut IC + tel4. Page mengisi IC dan tel4 secara automatik daripada profil Google yang disimpan (`stpu_profil`).
