@@ -961,8 +961,22 @@
       document.getElementById('modalOverlay').classList.remove('open');
       targetUrl = '';
     }
+    // Isi automatik Nama/IC/Telefon/Alamat dalam Google Form dari profil yang disimpan semasa daftar (origin sama: stpuitu.github.io)
+    function urlIsiAuto(url) {
+      try {
+        var p = JSON.parse(localStorage.getItem('stpu_profil') || 'null');
+        if (!p || !p.nama || !p.ic || !p.tel || !p.alamat) return url;
+        var telId = url.indexOf('1zHTy52HjEX') > -1 ? '1375411851' : '2107631373';
+        var q = ['usp=pp_url',
+          'entry.1876663007=' + encodeURIComponent(p.nama),
+          'entry.1668365068=' + encodeURIComponent(p.ic),
+          'entry.' + telId + '=' + encodeURIComponent(p.tel),
+          'entry.2035230966=' + encodeURIComponent(p.alamat)];
+        return url + (url.indexOf('?') > -1 ? '&' : '?') + q.join('&');
+      } catch (e) { return url; }
+    }
     function teruskan() {
-      if (targetUrl) window.open(targetUrl, '_blank');
+      if (targetUrl) window.open(urlIsiAuto(targetUrl), '_blank');
       tutupModal();
     }
     document.getElementById('modalOverlay').addEventListener('click', function(e) {
