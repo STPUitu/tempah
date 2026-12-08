@@ -540,6 +540,77 @@
     @media (max-width: 360px) {
       .info-bar { grid-template-columns: 1fr; }
     }
+
+    /* ============ UI POLISH: animasi, odometer, popup 3D ============ */
+    @keyframes riseIn { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+    .result-card {
+      animation: riseIn .55s cubic-bezier(.2,.8,.2,1) both;
+      animation-delay: calc(var(--i, 0) * 90ms);
+      cursor: pointer; position: relative;
+      transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+    }
+    .result-card:hover { transform: translateY(-4px); box-shadow: 0 14px 34px rgba(27,94,32,.18); border-color: #b9d8bb; }
+    .result-card:focus-visible { outline: 3px solid rgba(46,125,50,.45); outline-offset: 2px; }
+    .result-card-header { background: linear-gradient(135deg, #e8f5e9 0%, #f4fbf4 100%); }
+    .btn-detail {
+      display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+      font-size: 11px; font-weight: 700; color: var(--green-mid);
+      background: #fff; border: 1.5px solid #cfe5d1; border-radius: 20px;
+      padding: 5px 12px; font-family: inherit; cursor: pointer; transition: all .2s;
+    }
+    .result-card:hover .btn-detail { background: var(--green-mid); color: #fff; border-color: var(--green-mid); }
+
+    /* Odometer (nombor berguling) */
+    .odo { display: inline-flex; vertical-align: bottom; line-height: 1.15em; height: 1.15em; overflow: hidden; font-variant-numeric: tabular-nums; }
+    .odo-col { display: inline-block; height: 1.15em; overflow: hidden; }
+    .odo-strip { display: flex; flex-direction: column; transition: transform 1.1s cubic-bezier(.2,.9,.2,1); will-change: transform; }
+    .odo-strip span { height: 1.15em; display: block; text-align: center; }
+    .odo-sep { display: inline-block; height: 1.15em; }
+
+    /* Popup 3D */
+    .pop3d-overlay {
+      position: fixed; inset: 0; z-index: 9999; display: none;
+      align-items: center; justify-content: center; padding: 18px;
+      background: rgba(12,32,14,.55); backdrop-filter: blur(6px);
+      perspective: 1200px;
+    }
+    .pop3d-overlay.open { display: flex; animation: popFade .25s ease both; }
+    @keyframes popFade { from { opacity: 0; } to { opacity: 1; } }
+    .pop3d-card {
+      width: min(460px, 100%); max-height: 88vh; overflow: auto;
+      background: #fff; border-radius: 20px; position: relative;
+      box-shadow: 0 40px 80px rgba(0,0,0,.35), 0 0 0 1.5px rgba(255,255,255,.4) inset;
+      transform-style: preserve-3d;
+      animation: popIn3d .7s cubic-bezier(.17,.9,.25,1.15) both;
+      transition: transform .15s ease-out;
+    }
+    @keyframes popIn3d {
+      0%   { opacity: 0; transform: rotateX(-38deg) rotateY(14deg) translateZ(-260px) scale(.82); }
+      60%  { opacity: 1; }
+      100% { opacity: 1; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0) scale(1); }
+    }
+    .pop3d-head {
+      padding: 20px 22px 16px; color: #fff;
+      background: linear-gradient(135deg, #1b5e20 0%, #43a047 100%);
+      border-radius: 20px 20px 0 0;
+    }
+    .pop3d-head .pt { font-size: 15px; font-weight: 800; }
+    .pop3d-head .ps { font-size: 11px; opacity: .85; margin-top: 2px; }
+    .pop3d-close {
+      position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
+      border: none; background: rgba(255,255,255,.22); color: #fff; font-size: 16px; cursor: pointer;
+      transform: translateZ(40px);
+    }
+    .pop3d-close:hover { background: rgba(255,255,255,.4); }
+    .pop3d-qty { display: flex; align-items: baseline; gap: 8px; padding: 16px 22px 0; transform: translateZ(30px); }
+    .pop3d-qty .big { font-size: 38px; font-weight: 800; color: var(--green-dark); }
+    .pop3d-qty .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); }
+    .pop3d-card .status-timeline { padding-top: 14px; }
+    @media (prefers-reduced-motion: reduce) {
+      .result-card, .pop3d-card, .pop3d-overlay.open { animation: none !important; }
+      .odo-strip { transition: none !important; }
+      .result-card:hover { transform: none; }
+    }
   </style>
 </head>
 <body>
@@ -733,6 +804,7 @@
         </div>
       </div>
       <div id="semakResult"></div>
+      <div class="pop3d-overlay" id="pop3d" role="dialog" aria-modal="true" aria-label="Butiran tempahan"></div>
     </div>
   </div>
 
@@ -1017,22 +1089,24 @@
         return;
       }
 
-      let html = `<div style="font-size:12.5px;font-weight:600;color:var(--text-muted);margin-bottom:12px;">${results.length} rekod tempahan ditemui</div>`;
+      window.__stpuResults = results;
+      let html = `<div style="font-size:12.5px;font-weight:600;color:var(--text-muted);margin-bottom:12px;"><span class="odo" data-odo="${results.length}"></span> rekod tempahan ditemui</div>`;
 
-      results.forEach(function(r) {
+      results.forEach(function(r, idx) {
         const slipHref = safeUrl(r.slipUrl);
         const slipHtml = slipHref
           ? `<a class="btn-slip" href="${esc(slipHref)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt"></i> Lihat Slip Tempahan</a>`
           : `<span class="btn-slip-na"><i class="fas fa-clock"></i> Slip belum tersedia</span>`;
 
         html += `
-          <div class="result-card">
+          <div class="result-card" data-idx="${idx}" style="--i:${idx}" tabindex="0" role="button" aria-label="Lihat butiran tempahan">
             <div class="result-card-header">
               <div>
                 <div class="result-produk">${esc(r.produk) || '—'}</div>
                 <div class="result-timestamp">${esc(r.timestamp)}</div>
               </div>
               <span class="status-badge ${statusClass(r.status)}">${esc(r.status) || 'Tiada Status'}</span>
+              <button type="button" class="btn-detail"><i class="fas fa-expand"></i> Butiran</button>
             </div>
             ${statusTimeline(r.status)}
             <div class="result-body">
@@ -1047,6 +1121,89 @@
           </div>`;
       });
       container.innerHTML = html;
+      container.querySelectorAll('[data-odo]').forEach(function(el) { odometer(el, el.getAttribute('data-odo')); });
+      container.querySelectorAll('.result-card').forEach(function(card) {
+        const open = function(e) {
+          if (e.target.closest('a')) return; // pautan slip kekal berfungsi
+          bukaPopup(parseInt(card.getAttribute('data-idx'), 10));
+        };
+        card.addEventListener('click', open);
+        card.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
+      });
+    }
+
+    // Odometer: nombor berguling digit demi digit
+    function odometer(el, value) {
+      const txt = String(value);
+      el.textContent = '';
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const strips = [];
+      txt.split('').forEach(function(ch) {
+        if (!/\d/.test(ch)) { const sep = document.createElement('span'); sep.className = 'odo-sep'; sep.textContent = ch; el.appendChild(sep); return; }
+        const col = document.createElement('span'); col.className = 'odo-col';
+        const strip = document.createElement('span'); strip.className = 'odo-strip';
+        for (let d = 0; d <= 9; d++) { const n = document.createElement('span'); n.textContent = d; strip.appendChild(n); }
+        col.appendChild(strip); el.appendChild(col);
+        strips.push({ strip: strip, digit: parseInt(ch, 10) });
+      });
+      el.setAttribute('aria-label', txt);
+      const go = function() { strips.forEach(function(o, i) {
+        o.strip.style.transitionDelay = (i * 120) + 'ms';
+        o.strip.style.transform = 'translateY(' + (-o.digit * 1.15) + 'em)';
+      }); };
+      if (reduce) { strips.forEach(function(o) { o.strip.style.transition = 'none'; }); go(); }
+      else { requestAnimationFrame(function() { requestAnimationFrame(go); }); }
+    }
+
+    // Popup 3D butiran tempahan
+    function bukaPopup(idx) {
+      const r = (window.__stpuResults || [])[idx]; if (!r) return;
+      const ov = document.getElementById('pop3d');
+      const slipHref = safeUrl(r.slipUrl);
+      const slip = slipHref
+        ? '<a class="btn-slip" href="' + esc(slipHref) + '" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt"></i> Lihat Slip Tempahan</a>'
+        : '<span class="btn-slip-na"><i class="fas fa-clock"></i> Slip belum tersedia</span>';
+      ov.innerHTML =
+        '<div class="pop3d-card" id="pop3dCard">' +
+          '<button type="button" class="pop3d-close" aria-label="Tutup" onclick="tutupPopup()">✕</button>' +
+          '<div class="pop3d-head"><div class="pt">' + (esc(r.produk) || '—') + '</div><div class="ps">' + esc(r.timestamp) + '</div></div>' +
+          '<div class="pop3d-qty"><span class="big"><span class="odo" id="popOdo"></span></span><span class="lbl">Kuantiti</span></div>' +
+          '<div style="padding:10px 22px 0;"><span class="status-badge ' + statusClass(r.status) + '">' + (esc(r.status) || 'Tiada Status') + '</span></div>' +
+          statusTimeline(r.status) +
+          '<div class="result-body">' +
+            '<div class="result-field"><div class="rf-label">Nama</div><div class="rf-value">' + (esc(r.nama) || '—') + '</div></div>' +
+            '<div class="result-field"><div class="rf-label">No. Telefon</div><div class="rf-value">' + (esc(r.tel) || '—') + '</div></div>' +
+            '<div class="result-field full"><div class="rf-label">Email</div><div class="rf-value">' + (esc(r.email) || '—') + '</div></div>' +
+            '<div class="result-field full"><div class="rf-label">Alamat</div><div class="rf-value">' + (esc(r.alamat) || '—') + '</div></div>' +
+            (r.nota ? '<div class="result-field full"><div class="rf-label">Nota</div><div class="rf-value">' + esc(r.nota) + '</div></div>' : '') +
+          '</div>' +
+          '<div class="result-footer">' + slip + '</div>' +
+        '</div>';
+      ov.classList.add('open');
+      const qty = String(r.kuantiti == null ? '' : r.kuantiti).trim();
+      const odoEl = document.getElementById('popOdo');
+      if (/^\d+$/.test(qty)) odometer(odoEl, qty); else odoEl.textContent = qty || '—';
+      const card = document.getElementById('pop3dCard');
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduce) {
+        ov.onmousemove = function(e) {
+          const b = card.getBoundingClientRect();
+          const dx = (e.clientX - (b.left + b.width / 2)) / b.width;
+          const dy = (e.clientY - (b.top + b.height / 2)) / b.height;
+          card.style.setProperty('--ry', (dx * 10).toFixed(2) + 'deg');
+          card.style.setProperty('--rx', (-dy * 10).toFixed(2) + 'deg');
+          card.style.transform = 'rotateX(' + (-dy * 10).toFixed(2) + 'deg) rotateY(' + (dx * 10).toFixed(2) + 'deg)';
+        };
+      }
+      ov.onclick = function(e) { if (e.target === ov) tutupPopup(); };
+      document.addEventListener('keydown', popEsc);
+      const cl = ov.querySelector('.pop3d-close'); if (cl) cl.focus();
+    }
+    function popEsc(e) { if (e.key === 'Escape') tutupPopup(); }
+    function tutupPopup() {
+      const ov = document.getElementById('pop3d');
+      ov.classList.remove('open'); ov.innerHTML = ''; ov.onmousemove = null;
+      document.removeEventListener('keydown', popEsc);
     }
 
     // Daftar service worker untuk keupayaan PWA (install ke skrin utama, akses offline shell).
