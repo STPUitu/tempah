@@ -5,7 +5,7 @@
  * Seni bina semasa: API sahaja.
  *   - UI penuh dihoskan di GitHub Pages (stpuitu.github.io/tempah, index.html).
  *   - /exec di sini hanya melayani:
- *       1. ?action=semak&ic=xxxxx  -> JSON hasil semakan (dipanggil via fetch()).
+ *       1. ?action=semak&ic=xxxxx&tel4=nnnn  -> JSON hasil semakan (dipanggil via fetch()).
  *       2. tanpa parameter          -> redirect ke GitHub Pages.
  *
  * Aliran data: Google Forms -> Google Sheets -> API ini -> PWA.
@@ -97,11 +97,17 @@ function handleSemak_(e) {
       return jsonOutput_({ ok: false, error: 'IC tidak sah', results: [] });
     }
 
+    // Kunci kedua: 4 digit akhir no. telefon (mesti tepat 4 digit).
+    const tel4 = ((e.parameter && e.parameter.tel4) || '').toString().replace(/\D/g, '');
+    if (tel4.length !== 4) {
+      return jsonOutput_({ ok: false, error: 'Sila masukkan 4 digit akhir telefon', results: [] });
+    }
+
     if (!bolehSemak_(icRaw)) {
       return jsonOutput_({ ok: false, error: 'Terlalu banyak cubaan. Cuba lagi sebentar.', results: [] });
     }
 
-    const results = semakTempahan(icRaw);
+    const results = semakTempahan(icRaw, tel4);
     return jsonOutput_({ ok: true, results: results });
 
   } catch (err) {
@@ -124,15 +130,19 @@ function jsonOutput_(obj) {
  * Cari tempahan berdasarkan nombor IC (12 digit).
  * IC tidak dihantar balik ke frontend.
  */
-function semakTempahan(ic) {
+function semakTempahan(ic, tel4) {
   const icBersih = String(ic || '').replace(/\D/g, '');
+  const tel4Bersih = String(tel4 || '').replace(/\D/g, '');
+
+  // Guard: wajib 4 digit akhir telefon (kunci kedua).
+  if (tel4Bersih.length !== 4) return [];
 
   // Guard: IC tak sah -> tak padan apa-apa (elak dump data).
   if (icBersih.length !== IC_LENGTH) return [];
 
   // Cache: elak baca 6 sheet berulang untuk IC yang sama.
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'ic_' + icBersih;
+  const cacheKey = 'ic_' + icBersih + '_' + tel4Bersih;
   if (CACHE_SECONDS > 0) {
     const cached = cache.get(cacheKey);
     if (cached) {
@@ -159,6 +169,8 @@ function semakTempahan(ic) {
         const row   = data[i];
         const icRow = String(row[COL.IC] || '').replace(/\D/g, '');
         if (icRow !== icBersih) continue;
+        // Kunci kedua: 4 digit akhir telefon mesti sama (tak padan = sama seperti tiada rekod).
+        if (String(row[COL.TEL] || '').replace(/\D/g, '').slice(-4) !== tel4Bersih) continue;
 
         results.push({
           timestamp : formatTimestamp_(row[COL.TIMESTAMP]),

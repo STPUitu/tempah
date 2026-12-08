@@ -794,10 +794,12 @@
         <div class="page-heading">🔍 Semakan Status Tempahan</div>
       </div>
       <div class="semakan-form-card">
-        <p>Masukkan <strong>Nombor Kad Pengenalan (IC)</strong> anda untuk menyemak status tempahan. Carian akan dibuat merentasi semua produk.</p>
+        <p>Masukkan <strong>No. Kad Pengenalan (IC)</strong> dan <strong>4 digit akhir no. telefon</strong> yang anda gunakan semasa membuat tempahan. Carian akan dibuat merentasi semua produk.</p>
         <div class="input-row">
           <input class="input-ic" type="text" id="inputIC" placeholder="Contoh: 000000-00-0000" maxlength="14"
             oninput="formatIC(this)" onkeydown="if(event.key==='Enter') cariTempahan()">
+          <input class="input-ic" type="text" id="inputTel4" placeholder="4 digit akhir telefon" maxlength="4" inputmode="numeric" autocomplete="off"
+            oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key==='Enter') cariTempahan()" style="max-width:190px">
           <button class="btn-cari" id="btnCari" onclick="cariTempahan()">
             <i class="fas fa-search"></i> Cari
           </button>
@@ -933,6 +935,15 @@
       if (name === 'semakan') {
         document.getElementById('semakResult').innerHTML = '';
         document.getElementById('inputIC').value = '';
+        document.getElementById('inputTel4').value = '';
+        try {
+          var pf = JSON.parse(localStorage.getItem('stpu_profil') || 'null');
+          if (pf && pf.ic && pf.tel) {
+            var d = String(pf.ic).replace(/\D/g, '');
+            if (d.length === 12) { document.getElementById('inputIC').value = d.slice(0,6) + '-' + d.slice(6,8) + '-' + d.slice(8); }
+            document.getElementById('inputTel4').value = String(pf.tel).replace(/\D/g, '').slice(-4);
+          }
+        } catch (e) {}
       }
 
       if (name === 'utama') {
@@ -998,7 +1009,9 @@
 
     function cariTempahan() {
       const ic = document.getElementById('inputIC').value.trim();
+      const tel4 = document.getElementById('inputTel4').value.replace(/\D/g, '');
       if (!ic || ic.length < 12) { alert('Sila masukkan nombor IC yang lengkap.'); return; }
+      if (tel4.length !== 4) { alert('Sila masukkan 4 digit akhir no. telefon.'); return; }
       const btn = document.getElementById('btnCari');
       btn.disabled = true;
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mencari...';
@@ -1018,10 +1031,10 @@
         google.script.run
           .withSuccessHandler(paparHasil)
           .withFailureHandler(onError)
-          .semakTempahan(ic);
+          .semakTempahan(ic, tel4);
       } else {
         // Dilayan dari luar (GitHub Pages PWA dsb) - guna fetch ke /exec sebagai API
-        fetch(EXEC_URL + '?action=semak&ic=' + encodeURIComponent(ic))
+        fetch(EXEC_URL + '?action=semak&ic=' + encodeURIComponent(ic) + '&tel4=' + encodeURIComponent(tel4))
           .then(function(res) { return res.json(); })
           .then(function(data) {
             if (data && data.ok) {
@@ -1100,7 +1113,7 @@
 
       if (!results || results.length === 0) {
         container.innerHTML =
-          '<div class="result-empty"><div class="big">📭</div><strong>Tiada rekod ditemui.</strong><br>Sila pastikan nombor IC anda betul atau hubungi Admin.</div>';
+          '<div class="result-empty"><div class="big">📭</div><strong>Tiada rekod ditemui.</strong><br>Sila pastikan nombor IC dan 4 digit akhir telefon (seperti dalam borang tempahan) betul, atau hubungi Admin.</div>';
         return;
       }
 
