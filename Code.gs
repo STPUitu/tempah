@@ -97,6 +97,10 @@ function handleSemak_(e) {
       return jsonOutput_({ ok: false, error: 'IC tidak sah', results: [] });
     }
 
+    if (!bolehSemak_(icRaw)) {
+      return jsonOutput_({ ok: false, error: 'Terlalu banyak cubaan. Cuba lagi sebentar.', results: [] });
+    }
+
     const results = semakTempahan(icRaw);
     return jsonOutput_({ ok: true, results: results });
 
@@ -159,12 +163,12 @@ function semakTempahan(ic) {
         results.push({
           timestamp : formatTimestamp_(row[COL.TIMESTAMP]),
           email     : MASK_PII ? maskEmail_(row[COL.EMAIL]) : (row[COL.EMAIL] || ''),
-          nama      : row[COL.NAMA]     || '',
+          nama      : MASK_PII ? maskNama_(row[COL.NAMA]) : (row[COL.NAMA] || ''),
           tel       : MASK_PII ? maskTel_(row[COL.TEL])     : (row[COL.TEL]   || ''),
           alamat    : MASK_PII ? maskAlamat_(row[COL.ALAMAT]) : (row[COL.ALAMAT] || ''),
           produk    : row[COL.PRODUK]   || '',
           kuantiti  : row[COL.KUANTITI] || '',
-          nota      : row[COL.NOTA]     || '',
+          nota      : MASK_PII ? maskAlamat_(row[COL.NOTA]) : (row[COL.NOTA] || ''),
           status    : (statusIdx >= 0 ? row[statusIdx] : '') || '',
           slipUrl   : (slipIdx   >= 0 ? row[slipIdx]   : '') || '',
         });
@@ -243,6 +247,44 @@ function maskTel_(val) {
   if (!d) return '';
   if (d.length <= 5) return d.charAt(0) + '••••';
   return d.slice(0, 3) + '••••' + d.slice(-2);
+}
+
+/**
+ * Mask nama: tunjuk 2 aksara pertama setiap perkataan.
+ * cth "AHMAD BIN ALI" -> "AH•• BI•• AL••"
+ */
+function maskNama_(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  return s.split(/\s+/).map(function(w) { return w.slice(0, 2) + '••'; }).join(' ');
+}
+
+// Had kadar semakan (CacheService; tidak atomik tetapi memadai) untuk halang
+// brute-force IC. Tetingkap tetap 10 minit dari permintaan pertama.
+const RATE_PER_IC  = 8;    // maksimum semakan bagi satu IC dalam satu tetingkap
+const RATE_GLOBAL  = 300;  // maksimum semakan keseluruhan dalam satu tetingkap
+const RATE_WINDOW  = 600;  // saat
+
+function rateTick_(cache, key, limit) {
+  const now = Date.now();
+  let n = 0, t0 = now;
+  const raw = cache.get(key);
+  if (raw) {
+    const p = raw.split('|');
+    if (now - Number(p[1]) < RATE_WINDOW * 1000) { n = Number(p[0]) || 0; t0 = Number(p[1]); }
+  }
+  if (n >= limit) return false;
+  const ttl = Math.max(1, Math.ceil(RATE_WINDOW - (now - t0) / 1000));
+  cache.put(key, (n + 1) + '|' + t0, ttl);
+  return true;
+}
+
+function bolehSemak_(ic) {
+  try {
+    const cache = CacheService.getScriptCache();
+    if (!rateTick_(cache, 'rl_all', RATE_GLOBAL)) return false;
+    return rateTick_(cache, 'rl_ic_' + ic, RATE_PER_IC);
+  } catch (e) { return true; } // jangan gagalkan carian jika cache bermasalah
 }
 
 /**

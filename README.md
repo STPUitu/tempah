@@ -97,3 +97,8 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 - Jika ID medan borang berubah, kemas kini ID dalam `urlIsiAuto()`. Tiada profil → borang dibuka kosong seperti biasa.
 - Had: Google Form tidak boleh disekat; kotak "Record e-mail" ialah tetapan borang dan tidak boleh diisi automatik.
 - Cache service worker: `stpu-cache-v6`.
+
+## 🛡️ Semakan Tempahan (Dis 2026)
+- `?action=semak&ic=` kini dihadkan: 8 semakan setiap IC dan 300 semakan keseluruhan bagi tetingkap 10 minit (`RATE_PER_IC`, `RATE_GLOBAL`, `RATE_WINDOW` dalam `Code.gs`). Melebihi had → `ok:false` + mesej "Terlalu banyak cubaan".
+- `MASK_PII=true` kini turut menutup nama (`AH•• BI•• AL••`) dan nota (10 aksara pertama), selain e-mel, telefon dan alamat. `slipUrl` dikekalkan kerana pembeli memerlukan pautan slip.
+

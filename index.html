@@ -1005,9 +1005,10 @@
       document.getElementById('semakResult').innerHTML =
         '<div class="loading-spinner"><div class="spinner"></div><br>Sedang mencari dalam semua rekod tempahan...</div>';
 
-      function onError() {
+      function onError(msg) {
+        var teks = (typeof msg === 'string' && msg.indexOf('Terlalu banyak') === 0) ? msg : 'Ralat semasa mencari. Sila cuba lagi.';
         document.getElementById('semakResult').innerHTML =
-          '<div class="result-empty"><div class="big">⚠️</div>Ralat semasa mencari. Sila cuba lagi.</div>';
+          '<div class="result-empty"><div class="big">⚠️</div>' + esc(teks) + '</div>';
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-search"></i> Cari';
       }
@@ -1026,7 +1027,7 @@
             if (data && data.ok) {
               paparHasil(data.results);
             } else {
-              onError();
+              onError(data && data.error);
             }
           })
           .catch(onError);
