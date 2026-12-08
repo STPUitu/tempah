@@ -961,7 +961,20 @@
     }
 
     let targetUrl = '';
+    // Pendaftaran wajib: profil (nama, IC, tel, alamat) dari halaman Daftar mesti ada sebelum borang dibuka
+    function profilLengkap() {
+      try {
+        var p = JSON.parse(localStorage.getItem('stpu_profil') || 'null');
+        return !!(p && p.nama && p.ic && p.tel && p.alamat);
+      } catch (e) { return false; }
+    }
     function bukaTempahan(nama, harga, min, url) {
+      if (!profilLengkap()) {
+        if (confirm('Anda perlu mendaftar / log masuk dahulu sebelum membuat tempahan.\n\nTekan OK untuk ke halaman Daftar / Log Masuk.')) {
+          window.location.href = 'https://stpuitu.github.io/daftar/';
+        }
+        return;
+      }
       targetUrl = url;
       document.getElementById('modalProductName').textContent = nama;
       document.getElementById('modalHarga').textContent = harga;
@@ -987,6 +1000,7 @@
       } catch (e) { return url; }
     }
     function teruskan() {
+      if (targetUrl && !profilLengkap()) { window.location.href = 'https://stpuitu.github.io/daftar/'; return; }
       if (targetUrl) window.open(urlIsiAuto(targetUrl), '_blank');
       tutupModal();
     }

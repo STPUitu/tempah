@@ -94,7 +94,7 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 ## 🔗 Isi Automatik Google Form (Dis 2026)
 - Pengguna mendaftar / log masuk di https://stpuitu.github.io/daftar/ (Google Sign-In). Profil disimpan dalam `localStorage` kunci `stpu_profil` (origin sama).
 - `urlIsiAuto()` dalam `index.html` menambah `usp=pp_url&entry.…` pada pautan 6 Google Form produk: nama `1876663007`, IC `1668365068`, alamat `2035230966`, telefon `2107631373` (Telur Ayam Kampung Bernas: `1375411851`).
-- Jika ID medan borang berubah, kemas kini ID dalam `urlIsiAuto()`. Tiada profil → borang dibuka kosong seperti biasa.
+- Jika ID medan borang berubah, kemas kini ID dalam `urlIsiAuto()`. Tiada profil → pengguna dihalakan ke halaman Daftar (pendaftaran wajib sebelum buka borang; had: gate di halaman sahaja, orang yang ada pautan Google Form terus masih boleh membukanya).
 - Had: Google Form tidak boleh disekat; kotak "Record e-mail" ialah tetapan borang dan tidak boleh diisi automatik.
 - Cache service worker: `stpu-cache-v6`.
 
