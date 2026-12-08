@@ -95,6 +95,7 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 - Pengguna mendaftar / log masuk di https://stpuitu.github.io/daftar/ (Google Sign-In). Profil disimpan dalam `localStorage` kunci `stpu_profil` (origin sama).
 - `urlIsiAuto()` dalam `index.html` menambah `usp=pp_url&entry.…` pada pautan 6 Google Form produk: nama `1876663007`, IC `1668365068`, alamat `2035230966`, telefon `2107631373` (Telur Ayam Kampung Bernas: `1375411851`).
 - Jika ID medan borang berubah, kemas kini ID dalam `urlIsiAuto()`. Tiada profil → pengguna dihalakan ke halaman Daftar (pendaftaran wajib sebelum buka borang; had: gate di halaman sahaja, orang yang ada pautan Google Form terus masih boleh membukanya).
+- **Semakan pendaftaran (Dis 2026):** trigger tiap jam `semakPendaftaran()` padan IC tempahan baharu dengan DB Daftar; yang tiada dicatat di tab `SEMAKAN_TAK_DAFTAR` (spreadsheet DB Daftar). Sheet respons tidak diubah. Larian pertama = garis dasar (tempahan lama tidak ditanda). Pasang sekali: `pasangSemakanSekali()`. Kod ini di editor (head) sahaja, deployment web app kekal v34.
 - Had: Google Form tidak boleh disekat; kotak "Record e-mail" ialah tetapan borang dan tidak boleh diisi automatik.
 - Cache service worker: `stpu-cache-v6`.
 

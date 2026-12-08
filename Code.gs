@@ -338,3 +338,58 @@ function debugHeaders() {
     }
   });
 }
+
+// ------------------------------------------------------------------
+// SEMAKAN PENDAFTARAN (Dis 2026): tanda tempahan yang IC-nya tiada dalam DB Daftar
+// - Tidak mengubah sheet respons borang. Hasil dicatat di tab SEMAKAN_TAK_DAFTAR
+//   dalam spreadsheet DB Daftar untuk semakan admin.
+// - Jalan automatik tiap jam (trigger). Pasang sekali: jalankan pasangSemakanSekali() dari editor.
+// ------------------------------------------------------------------
+const DAFTAR_DB_ID = '13OryN24gAaB7_SR6UZmkXv6Kfqnsdsio2Zs-Ge3fzHs';
+const TAB_TAK_DAFTAR = 'SEMAKAN_TAK_DAFTAR';
+
+function semakPendaftaran() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    var db = SpreadsheetApp.openById(DAFTAR_DB_ID);
+    var reg = {};
+    db.getSheets()[0].getDataRange().getValues().slice(1).forEach(function(r) {
+      var ic = String(r[2] || '').replace(/\D/g, '');
+      if (ic) reg[ic] = true;
+    });
+    var log = db.getSheetByName(TAB_TAK_DAFTAR);
+    if (!log) {
+      log = db.insertSheet(TAB_TAK_DAFTAR);
+      log.getRange(1, 1, 1, 7).setValues([['MASA SEMAK', 'SPREADSHEET', 'BARIS', 'TIMESTAMP', 'NAMA', 'IC', 'TEL']]).setFontWeight('bold');
+    }
+    var props = PropertiesService.getScriptProperties();
+    var baru = [];
+    SPREADSHEETS.forEach(function(cfg) {
+      try {
+        var ss = SpreadsheetApp.openById(cfg.id);
+        var data = ss.getSheets()[0].getDataRange().getValues();
+        var key = 'semak_' + cfg.id;
+        var simpan = props.getProperty(key);
+        if (simpan === null) { props.setProperty(key, String(data.length)); return; } // larian pertama: tetapkan garis dasar, tempahan lama tidak ditanda
+        var dari = parseInt(simpan, 10); // baris terakhir diproses
+        for (var i = dari; i < data.length; i++) {
+          var r = data[i];
+          var ic = String(r[COL.IC] || '').replace(/\D/g, '');
+          if (!ic && !r[COL.NAMA]) continue;
+          if (!reg[ic]) baru.push([new Date(), ss.getName(), i + 1, formatTimestamp_(r[COL.TIMESTAMP]), r[COL.NAMA] || '', "'" + ic, "'" + String(r[COL.TEL] || '')]);
+        }
+        props.setProperty(key, String(data.length));
+      } catch (e) { Logger.log('Semak ralat ' + cfg.id + ': ' + e); }
+    });
+    if (baru.length) log.getRange(log.getLastRow() + 1, 1, baru.length, 7).setValues(baru);
+    Logger.log('Tak daftar baharu: ' + baru.length);
+  } finally { try { lock.releaseLock(); } catch (e) {} }
+}
+
+// Jalankan SEKALI dari editor: pasang trigger tiap jam (tidak duplikat)
+function pasangSemakanSekali() {
+  ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === 'semakPendaftaran') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('semakPendaftaran').timeBased().everyHours(1).create();
+  semakPendaftaran();
+}
