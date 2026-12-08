@@ -947,6 +947,18 @@
       }
     }
 
+    // Escape data dari server sebelum masuk innerHTML (elak XSS).
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    // Benarkan pautan https:// sahaja (elak javascript: dan sebagainya).
+    function safeUrl(u) {
+      const t = String(u || '').trim();
+      return /^https:\/\//i.test(t) ? t : '';
+    }
+
     function statusClass(s) {
       if (!s) return 'status-lain';
       s = s.toLowerCase();
@@ -966,6 +978,10 @@
 
       if (s.includes('batal')) {
         return '<div class="status-cancelled"><i class="fas fa-times-circle"></i> Tempahan Dibatalkan</div>';
+      }
+
+      if (s.includes('tidak ambil') || s.includes('tak ambil')) {
+        return '<div class="status-cancelled"><i class="fas fa-times-circle"></i> Tempahan Tidak Diambil</div>';
       }
 
       const steps = ['Diterima', 'Diproses', 'Siap', 'Selesai'];
@@ -1004,27 +1020,28 @@
       let html = `<div style="font-size:12.5px;font-weight:600;color:var(--text-muted);margin-bottom:12px;">${results.length} rekod tempahan ditemui</div>`;
 
       results.forEach(function(r) {
-        const slipHtml = r.slipUrl
-          ? `<a class="btn-slip" href="${r.slipUrl}" target="_blank"><i class="fas fa-file-alt"></i> Lihat Slip Tempahan</a>`
+        const slipHref = safeUrl(r.slipUrl);
+        const slipHtml = slipHref
+          ? `<a class="btn-slip" href="${esc(slipHref)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt"></i> Lihat Slip Tempahan</a>`
           : `<span class="btn-slip-na"><i class="fas fa-clock"></i> Slip belum tersedia</span>`;
 
         html += `
           <div class="result-card">
             <div class="result-card-header">
               <div>
-                <div class="result-produk">${r.produk || '—'}</div>
-                <div class="result-timestamp">${r.timestamp || ''}</div>
+                <div class="result-produk">${esc(r.produk) || '—'}</div>
+                <div class="result-timestamp">${esc(r.timestamp)}</div>
               </div>
-              <span class="status-badge ${statusClass(r.status)}">${r.status || 'Tiada Status'}</span>
+              <span class="status-badge ${statusClass(r.status)}">${esc(r.status) || 'Tiada Status'}</span>
             </div>
             ${statusTimeline(r.status)}
             <div class="result-body">
-              <div class="result-field"><div class="rf-label">Nama</div><div class="rf-value">${r.nama || '—'}</div></div>
-              <div class="result-field"><div class="rf-label">No. Telefon</div><div class="rf-value">${r.tel || '—'}</div></div>
-              <div class="result-field"><div class="rf-label">Email</div><div class="rf-value">${r.email || '—'}</div></div>
-              <div class="result-field"><div class="rf-label">Kuantiti</div><div class="rf-value">${r.kuantiti || '—'}</div></div>
-              <div class="result-field full"><div class="rf-label">Alamat</div><div class="rf-value">${r.alamat || '—'}</div></div>
-              ${r.nota ? `<div class="result-field full"><div class="rf-label">Nota</div><div class="rf-value">${r.nota}</div></div>` : ''}
+              <div class="result-field"><div class="rf-label">Nama</div><div class="rf-value">${esc(r.nama) || '—'}</div></div>
+              <div class="result-field"><div class="rf-label">No. Telefon</div><div class="rf-value">${esc(r.tel) || '—'}</div></div>
+              <div class="result-field"><div class="rf-label">Email</div><div class="rf-value">${esc(r.email) || '—'}</div></div>
+              <div class="result-field"><div class="rf-label">Kuantiti</div><div class="rf-value">${esc(r.kuantiti) || '—'}</div></div>
+              <div class="result-field full"><div class="rf-label">Alamat</div><div class="rf-value">${esc(r.alamat) || '—'}</div></div>
+              ${r.nota ? `<div class="result-field full"><div class="rf-label">Nota</div><div class="rf-value">${esc(r.nota)}</div></div>` : ''}
             </div>
             <div class="result-footer">${slipHtml}</div>
           </div>`;
