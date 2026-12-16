@@ -3,7 +3,7 @@
 Dokumen ini menerangkan cara menyebarkan Sistem Tempahan Produk Unggas (S.T.P.U), yang terdiri daripada **dua bahagian**:
 
 1. **PWA / Antara muka utama** — dihoskan di **GitHub Pages** (`stpuitu.github.io/tempah`), fail `index.html` + `manifest.json` + `sw.js` + ikon.
-2. **API Backend** — dihoskan di **Google Apps Script** (`/exec`), fail `Code.gs` + `appsscript.json`. Hanya menyediakan endpoint `?action=semak&ic=xxxxx` dan redirect ke GitHub Pages.
+2. **API Backend** — dihoskan di **Google Apps Script** (`/exec`), fail `Code.gs` + `appsscript.json`. Menerima permintaan semakan POST dan menyediakan pautan ke GitHub Pages.
 
 ---
 
@@ -99,7 +99,7 @@ clasp push --force
 4. Salin **Web app URL** (`/exec`) dan kemas kini pemboleh ubah `EXEC_URL` dalam `index.html` (Bahagian A, Langkah 3) jika berbeza.
 
 ### Apa yang `/exec` lakukan sekarang
-- `/exec?action=semak&ic=xxxxx` → return JSON `{ ok: true, results: [...] }` (dipanggil oleh `index.html` melalui `fetch()`).
+- `POST /exec` dengan JSON `action`, `ic`, `tel4` → return JSON `{ ok: true, results: [...] }` (dipanggil oleh `index.html` melalui `fetch()`).
 - `/exec` (tanpa parameter) → redirect automatik ke `https://stpuitu.github.io/tempah/`.
 
 ---
@@ -120,7 +120,7 @@ Selepas setup awal, untuk membuat perubahan:
 
 ## 🔍 Log Ralat & Diagnostik
 
-* Buka **Apps Script** → menu **Executions** di bar sisi kiri untuk melihat log ralat `semakTempahan` / `doGet`.
+* Buka **Apps Script** → menu **Executions** di bar sisi kiri untuk melihat log ralat `semakTempahan_` / `doPost`.
 * Pastikan tiada format nombor IC yang lari (kod secara automatik membuang aksara sempang `-` semasa proses padanan).
 * Pastikan akaun pelaksana aplikasi mempunyai hak akses "Editor" atau "Viewer" pada kesemua 6 fail spreadsheet produk.
 * Jika `stpuitu.github.io/tempah` menunjukkan **404**: sahkan fail `index.html` (huruf kecil) wujud di root repo dan GitHub Pages telah selesai rebuild.
@@ -130,3 +130,9 @@ Selepas setup awal, untuk membuat perubahan:
 * Jika perubahan status admin lambat nampak di frontend: ini kesan `CACHE_SECONDS` (default 30 saat). Kurangkan nilai atau set `0` untuk real-time penuh.
 * Jika emel/telefon/alamat nampak "bertopeng" (cth `012••••89`): ini *by design* — `MASK_PII = true`. Set `false` dalam `Code.gs` kalau nak papar butiran penuh kepada pembeli.
 * Jika timeline status tak berubah selepas edit `index.html`: hard-refresh (Ctrl+Shift+R) untuk pintas cache service worker, atau naikkan `CACHE_NAME` dalam `sw.js`.
+## Peralihan endpoint semakan dan pendaftaran
+
+1. Deploy GAS `tempah` versi baharu terlebih dahulu. Untuk elak gangguan semasa peralihan, tetapkan Script Property `ALLOW_LEGACY_GET=true` sementara.
+2. Terbitkan frontend `tempah` dan sahkan semakan menggunakan POST dengan rekod ujian.
+3. Buang `ALLOW_LEGACY_GET`. Sahkan pautan GET lama memberikan mesej untuk membuka semula halaman rasmi.
+4. Terbitkan frontend `daftar` selepas `tempah` membaca penanda sesi baharu. Guna tab yang sama untuk aliran log masuk ke tempahan.

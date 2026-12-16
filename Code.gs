@@ -5,7 +5,7 @@
  * Seni bina semasa: API sahaja.
  *   - UI penuh dihoskan di GitHub Pages (stpuitu.github.io/tempah, index.html).
  *   - /exec di sini hanya melayani:
- *       1. ?action=semak&ic=xxxxx&tel4=nnnn  -> JSON hasil semakan (dipanggil via fetch()).
+ *       1. POST action=semak dengan IC dan tel4 dalam badan permintaan.
  *       2. tanpa parameter          -> redirect ke GitHub Pages.
  *
  * Aliran data: Google Forms -> Google Sheets -> API ini -> PWA.
@@ -73,7 +73,10 @@ function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
 
   if (action === 'semak') {
-    return handleSemak_(e);
+    if (PropertiesService.getScriptProperties().getProperty('ALLOW_LEGACY_GET') === 'true') {
+      return handleSemak_(e.parameter);
+    }
+    return jsonOutput_({ ok: false, error: 'Sila buka semula halaman semakan STPU.', results: [] });
   }
 
   // Tiada parameter -> redirect ke PWA.
@@ -83,13 +86,22 @@ function doGet(e) {
   );
 }
 
-/**
- * Handle ?action=semak. SENTIASA pulangkan JSON (walau ralat) supaya
- * frontend .json() tak pecah.
- */
-function handleSemak_(e) {
+function doPost(e) {
   try {
-    const icRaw = ((e.parameter && e.parameter.ic) || '').toString().replace(/\D/g, '');
+    const raw = (e && e.postData && e.postData.contents) || '';
+    if (raw.length <= 512) {
+      const body = JSON.parse(raw);
+      if (body && body.action === 'semak') return handleSemak_(body);
+    }
+  } catch (err) {
+    // Badan permintaan mesti mengandungi objek JSON yang sah.
+  }
+  return jsonOutput_({ ok: false, error: 'Permintaan tidak sah.', results: [] });
+}
+
+function handleSemak_(params) {
+  try {
+    const icRaw = (params.ic || '').toString().replace(/\D/g, '');
 
     // Validasi server-side: IC mesti tepat 12 digit.
     // Elak dump data bila ic kosong/separa (cth ?ic= akan padan baris IC kosong).
@@ -98,7 +110,7 @@ function handleSemak_(e) {
     }
 
     // Kunci kedua: 4 digit akhir no. telefon (mesti tepat 4 digit).
-    const tel4 = ((e.parameter && e.parameter.tel4) || '').toString().replace(/\D/g, '');
+    const tel4 = (params.tel4 || '').toString().replace(/\D/g, '');
     if (tel4.length !== 4) {
       return jsonOutput_({ ok: false, error: 'Sila masukkan 4 digit akhir telefon', results: [] });
     }
@@ -107,7 +119,7 @@ function handleSemak_(e) {
       return jsonOutput_({ ok: false, error: 'Terlalu banyak cubaan. Cuba lagi sebentar.', results: [] });
     }
 
-    const results = semakTempahan(icRaw, tel4);
+    const results = semakTempahan_(icRaw, tel4);
     return jsonOutput_({ ok: true, results: results });
 
   } catch (err) {
@@ -130,7 +142,7 @@ function jsonOutput_(obj) {
  * Cari tempahan berdasarkan nombor IC (12 digit).
  * IC tidak dihantar balik ke frontend.
  */
-function semakTempahan(ic, tel4) {
+function semakTempahan_(ic, tel4) {
   const icBersih = String(ic || '').replace(/\D/g, '');
   const tel4Bersih = String(tel4 || '').replace(/\D/g, '');
 
@@ -142,7 +154,7 @@ function semakTempahan(ic, tel4) {
 
   // Cache: elak baca 6 sheet berulang untuk IC yang sama.
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'ic_' + icBersih + '_' + tel4Bersih;
+  const cacheKey = 'lookup_' + digestKey_(icBersih + ':' + tel4Bersih);
   if (CACHE_SECONDS > 0) {
     const cached = cache.get(cacheKey);
     if (cached) {
@@ -181,7 +193,7 @@ function semakTempahan(ic, tel4) {
           produk    : row[COL.PRODUK]   || '',
           kuantiti  : row[COL.KUANTITI] || '',
           nota      : MASK_PII ? maskAlamat_(row[COL.NOTA]) : (row[COL.NOTA] || ''),
-          status    : (statusIdx >= 0 ? row[statusIdx] : '') || '',
+          status    : normaliseStatus_(statusIdx >= 0 ? row[statusIdx] : ''),
           slipUrl   : (slipIdx   >= 0 ? row[slipIdx]   : '') || '',
         });
       }
@@ -227,6 +239,12 @@ function resolveColIndex_(headers, candidates, fallbackCol) {
  * Format timestamp dengan selamat - satu baris rosak tak patut buang
  * keseluruhan hasil sheet.
  */
+function normaliseStatus_(value) {
+  const label = String(value || '').trim();
+  if (/^siap\s*kutip$/i.test(label)) return 'Sedang Diproses';
+  return /^tak\s*ambil$/i.test(label) ? 'Tidak Ambil' : label;
+}
+
 function formatTimestamp_(val) {
   if (!val) return '';
   try {
@@ -291,12 +309,16 @@ function rateTick_(cache, key, limit) {
   return true;
 }
 
+function digestKey_(value) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value));
+}
+
 function bolehSemak_(ic) {
   try {
     const cache = CacheService.getScriptCache();
     if (!rateTick_(cache, 'rl_all', RATE_GLOBAL)) return false;
-    return rateTick_(cache, 'rl_ic_' + ic, RATE_PER_IC);
-  } catch (e) { return true; } // jangan gagalkan carian jika cache bermasalah
+    return rateTick_(cache, 'rl_ic_' + digestKey_(ic), RATE_PER_IC);
+  } catch (e) { return false; }
 }
 
 /**
@@ -348,6 +370,11 @@ function debugHeaders() {
 const DAFTAR_DB_ID = '13OryN24gAaB7_SR6UZmkXv6Kfqnsdsio2Zs-Ge3fzHs';
 const TAB_TAK_DAFTAR = 'SEMAKAN_TAK_DAFTAR';
 
+function literalCell_(value) {
+  const text = String(value || '');
+  return /^=/.test(text) ? "'" + text : text;
+}
+
 function semakPendaftaran() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return;
@@ -365,24 +392,29 @@ function semakPendaftaran() {
     }
     var props = PropertiesService.getScriptProperties();
     var baru = [];
+    var checkpoints = {};
     SPREADSHEETS.forEach(function(cfg) {
       try {
         var ss = SpreadsheetApp.openById(cfg.id);
         var data = ss.getSheets()[0].getDataRange().getValues();
         var key = 'semak_' + cfg.id;
         var simpan = props.getProperty(key);
-        if (simpan === null) { props.setProperty(key, String(data.length)); return; } // larian pertama: tetapkan garis dasar, tempahan lama tidak ditanda
+        if (simpan === null) { checkpoints[key] = String(data.length); return; } // larian pertama: tetapkan garis dasar, tempahan lama tidak ditanda
         var dari = parseInt(simpan, 10); // baris terakhir diproses
         for (var i = dari; i < data.length; i++) {
           var r = data[i];
           var ic = String(r[COL.IC] || '').replace(/\D/g, '');
           if (!ic && !r[COL.NAMA]) continue;
-          if (!reg[ic]) baru.push([new Date(), ss.getName(), i + 1, formatTimestamp_(r[COL.TIMESTAMP]), r[COL.NAMA] || '', "'" + ic, "'" + String(r[COL.TEL] || '')]);
+          if (!reg[ic]) baru.push([new Date(), ss.getName(), i + 1, formatTimestamp_(r[COL.TIMESTAMP]), literalCell_(r[COL.NAMA]), "'" + ic, "'" + String(r[COL.TEL] || '')]);
         }
-        props.setProperty(key, String(data.length));
+        checkpoints[key] = String(data.length);
       } catch (e) { Logger.log('Semak ralat ' + cfg.id + ': ' + e); }
     });
-    if (baru.length) log.getRange(log.getLastRow() + 1, 1, baru.length, 7).setValues(baru);
+    if (baru.length) {
+      log.getRange(log.getLastRow() + 1, 1, baru.length, 7).setValues(baru);
+      SpreadsheetApp.flush();
+    }
+    if (Object.keys(checkpoints).length) props.setProperties(checkpoints);
     Logger.log('Tak daftar baharu: ' + baru.length);
   } finally { try { lock.releaseLock(); } catch (e) {} }
 }

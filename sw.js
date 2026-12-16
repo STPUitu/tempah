@@ -1,4 +1,5 @@
-const CACHE_NAME = 'stpu-cache-v10';
+const CACHE_PREFIX = 'stpu-cache-';
+const CACHE_NAME = CACHE_PREFIX + 'v11';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -6,56 +7,37 @@ const ASSETS_TO_CACHE = [
   './icon-192.png',
   './icon-512.png',
 ];
+const SHELL_URLS = new Set(ASSETS_TO_CACHE.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', function(event) {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(ASSETS_TO_CACHE);
-    })
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS_TO_CACHE.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', function(event) {
   event.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(
-        keys.filter(function(key) { return key !== CACHE_NAME; })
-            .map(function(key) { return caches.delete(key); })
-      );
-    })
+    caches.keys()
+      .then(keys => Promise.all(
+        keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .map(key => caches.delete(key))
+      ))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// Strategi: network-first untuk request ke Apps Script (data sentiasa terkini),
-// cache-first untuk shell statik (HTML/CSS/JS/icon) supaya app boleh dibuka offline.
 self.addEventListener('fetch', function(event) {
-  const url = event.request.url;
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  url.search = '';
+  if (!SHELL_URLS.has(url.href)) return;
 
-  if (url.indexOf('script.google.com') !== -1) {
-    // Jangan cache panggilan API/semakan - sentiasa ambil data terkini.
-    event.respondWith(
-      fetch(event.request).catch(function() {
-        return new Response(
-          JSON.stringify({ ok: false, error: 'offline' }),
-          { headers: { 'Content-Type': 'application/json' } }
-        );
-      })
-    );
-    return;
+  const offline = () => caches.open(CACHE_NAME).then(cache => cache.match(url.href));
+  if (event.request.mode === 'navigate') {
+    event.respondWith(fetch(event.request).catch(offline));
+  } else {
+    event.respondWith(offline().then(response => response || fetch(event.request)));
   }
-
-  event.respondWith(
-    caches.match(event.request).then(function(cached) {
-      return cached || fetch(event.request).then(function(response) {
-        return caches.open(CACHE_NAME).then(function(cache) {
-          cache.put(event.request, response.clone());
-          return response;
-        });
-      });
-    }).catch(function() {
-      return caches.match('./index.html');
-    })
-  );
 });

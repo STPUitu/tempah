@@ -10,17 +10,17 @@ Dokumen ini memperincikan logik fungsi pembinaan kod untuk rujukan penyelenggara
 stpuitu.github.io/tempah/   (GitHub Pages, PWA)
   index.html  - UI penuh: Senarai Produk, Semakan Status, Maklumbalas
   manifest.json - konfigurasi PWA (start_url: ./index.html)
-  sw.js          - service worker (cache shell, network-first untuk API)
+  sw.js          - service worker (cache shell, navigasi network-first)
   icon-192.png / icon-512.png
 
 script.google.com/.../exec  (Google Apps Script, API + redirect)
-  Code.gs         - doGet(e), handleSemak_(e), semakTempahan(ic),
+  Code.gs         - doPost(e), handleSemak_(params), semakTempahan_(ic, tel4),
                     resolveColIndex_(), formatTimestamp_(), debugHeaders()
   appsscript.json - manifest projek (timezone, webapp access)
 ```
 
 `index.html` adalah **satu-satunya** sumber UI. Apps Script `/exec` **tidak lagi** menyajikan HTML penuh — ia hanya:
-1. `?action=semak&ic=xxxxx` → JSON API
+1. `POST /exec` → JSON API
 2. Tanpa parameter → redirect ke GitHub Pages
 
 ### Konfigurasi (pemalar di atas `Code.gs`)
@@ -28,7 +28,7 @@ script.google.com/.../exec  (Google Apps Script, API + redirect)
 | Pemalar | Default | Fungsi |
 | :--- | :---: | :--- |
 | `CACHE_SECONDS` | `30` | Tempoh cache hasil semakan (saat). `0` = matikan cache. Naikkan untuk jimat kuota; kurangkan untuk status lebih real-time. |
-| `AUTO_DETECT_COLS` | `true` | Auto-detect lajur Status/Slip ikut nama header. Kalau `false`, guna `statusCol`/`slipCol` tetap sahaja. |
+| `AUTO_DETECT_COLS` | `false` | Auto-detect lajur Status/Slip ikut nama header. Kalau `false`, guna `statusCol`/`slipCol` tetap sahaja. |
 | `IC_LENGTH` | `12` | Panjang IC sah (selepas buang aksara bukan nombor). |
 | `MASK_PII` | `true` | Tapis separa emel/tel/alamat dalam respons API (lindungi PII daripada brute-force IC). `false` = papar penuh. |
 | `PWA_URL` | `stpuitu.github.io/tempah/` | Sasaran redirect bila `/exec` dipanggil tanpa parameter. |
@@ -37,60 +37,9 @@ script.google.com/.../exec  (Google Apps Script, API + redirect)
 
 ## 🔌 Komunikasi Frontend ↔ Backend
 
-`index.html` mengesan persekitaran semasa runtime dalam fungsi `cariTempahan()`:
+`cariTempahan()` menghantar `POST text/plain` ke `EXEC_URL` dengan badan JSON yang mengandungi `action: "semak"`, `ic` dan `tel4`. Apps Script menyemak panjang IC dan empat digit akhir telefon sebelum mencari rekod. API pulangkan JSON untuk hasil dan ralat. `ALLOW_LEGACY_GET` ialah pilihan sementara semasa rollout.
 
-```javascript
-if (window.google && window.google.script && window.google.script.run) {
-  // Dilayan dari Apps Script /exec secara langsung (warisan / fallback)
-  google.script.run.withSuccessHandler(paparHasil)...semakTempahan(ic);
-} else {
-  // Dilayan dari GitHub Pages (PWA) - guna fetch ke /exec sebagai API
-  fetch(EXEC_URL + '?action=semak&ic=' + encodeURIComponent(ic))
-    .then(res => res.json())
-    .then(data => data.ok ? paparHasil(data.results) : onError())
-    .catch(onError);
-}
-```
-
-`EXEC_URL` adalah konstanta dalam `index.html` yang menunjuk ke URL deployment `/exec` semasa. **Kemas kini nilai ini jika deployment Apps Script baru dibuat** (URL `/exec` berubah hanya jika deployment ID berubah; "New version" pada deployment sedia ada mengekalkan URL yang sama).
-
----
-
-## 📡 `doGet(e)` / `handleSemak_(e)` — Apps Script API
-
-`doGet` hanya rute; logik semakan diasingkan ke `handleSemak_` yang **sentiasa
-pulangkan JSON** (walau ralat) supaya `res.json()` di frontend tak pecah.
-
-```javascript
-function doGet(e) {
-  const action = e && e.parameter && e.parameter.action;
-  if (action === 'semak') return handleSemak_(e);
-
-  return HtmlService.createHtmlOutput(
-      '<script>window.top.location.href="' + PWA_URL + '";</script>' +
-      '<p>Mengalihkan ke <a href="' + PWA_URL + '">' + PWA_URL + '</a>...</p>'
-  );
-}
-
-function handleSemak_(e) {
-  try {
-    const icRaw = ((e.parameter && e.parameter.ic) || '').toString().replace(/\D/g, '');
-
-    // Validasi server-side: IC mesti tepat 12 digit.
-    // Tanpa ini, ?ic= kosong akan padan baris IC kosong -> dump data.
-    if (icRaw.length !== IC_LENGTH) {
-      return jsonOutput_({ ok: false, error: 'IC tidak sah', results: [] });
-    }
-
-    return jsonOutput_({ ok: true, results: semakTempahan(icRaw) });
-  } catch (err) {
-    Logger.log('handleSemak_ error: ' + err);
-    return jsonOutput_({ ok: false, error: 'ralat pelayan', results: [] });
-  }
-}
-```
-
-**Respons JSON — berjaya** (`?action=semak&ic=xxxxxxxxxxxx`):
+**Respons JSON — berjaya**:
 ```json
 {
   "ok": true,
@@ -140,7 +89,7 @@ const COL = {
 
 ### `SPREADSHEETS` — `statusCol` / `slipCol` (1-based, berbeza per sheet)
 
-`statusCol` dan `slipCol` merujuk lajur "STATUS TEMPAHAN" dan "Merged Doc URL - SLIP TEMPAHAN ..." pada setiap helaian — **nombor lajur sebenar (1-based: A=1, B=2, ...)**, ditukar ke 0-based (`-1`) di dalam `semakTempahan()`.
+`statusCol` dan `slipCol` merujuk lajur "STATUS TEMPAHAN" dan "Merged Doc URL - SLIP TEMPAHAN ..." pada setiap helaian — **nombor lajur sebenar (1-based: A=1, B=2, ...)**, ditukar ke 0-based (`-1`) di dalam `semakTempahan_()`.
 
 > ℹ️ **Sejak penambahbaikan kestabilan:** bila `AUTO_DETECT_COLS = true`, indeks lajur
 > Status/Slip ditentukan secara automatik ikut **nama header** (`resolveColIndex_`) —
@@ -163,7 +112,7 @@ const SPREADSHEETS = [
 
 ---
 
-## 🔍 `semakTempahan(ic)` — Logik Carian
+## 🔍 `semakTempahan_(ic, tel4)` — Logik Carian
 
 1. Buang aksara bukan nombor dari IC (`ic.replace(/\D/g, '')`).
 2. **Guard IC:** jika bukan tepat `IC_LENGTH` (12) digit, terus pulangkan `[]` —
