@@ -114,7 +114,7 @@ Selepas setup awal, untuk membuat perubahan:
 | `Code.gs`, `appsscript.json` (API) | `git push` + `clasp push --force`, kemudian **Deploy → New version** di Apps Script Editor. |
 | Kedua-dua | Lakukan kedua-duanya secara berasingan seperti di atas. |
 
-> 💡 Service worker (`sw.js`) menggunakan `CACHE_NAME` bervariasi (cth `stpu-cache-v3`). Jika membuat perubahan besar pada fail yang di-cache, naikkan versi `CACHE_NAME` supaya pengguna sedia ada menerima kemas kini.
+> 💡 Service worker (`sw.js`) menggunakan `CACHE_NAME` semasa `stpu-cache-v12`. Jika membuat perubahan besar pada fail yang di-cache, naikkan versi `CACHE_NAME` supaya pengguna sedia ada menerima kemas kini.
 
 ---
 
@@ -130,7 +130,15 @@ Selepas setup awal, untuk membuat perubahan:
 * Jika perubahan status admin lambat nampak di frontend: ini kesan `CACHE_SECONDS` (default 30 saat). Kurangkan nilai atau set `0` untuk real-time penuh.
 * Jika emel/telefon/alamat nampak "bertopeng" (cth `012••••89`): ini *by design* — `MASK_PII = true`. Set `false` dalam `Code.gs` kalau nak papar butiran penuh kepada pembeli.
 * Jika timeline status tak berubah selepas edit `index.html`: hard-refresh (Ctrl+Shift+R) untuk pintas cache service worker, atau naikkan `CACHE_NAME` dalam `sw.js`.
+## Semakan selepas terbit frontend
+
+1. Dalam tab tanpa sesi pendaftaran, klik **Buat Tempahan**. Pastikan popup berada di tengah dan Escape atau **Batal** menutupnya.
+2. Buka **Semak Status Tempahan** dan cuba medan kosong. Pastikan popup validasi memulangkan fokus ke medan yang belum lengkap.
+3. Guna input ujian untuk menyemak bahawa loader muncul semasa permintaan dan hilang apabila hasil dipaparkan. Aktifkan **Kurangkan Gerakan** untuk menyemak versi tanpa animasi.
+
 ## Peralihan endpoint semakan dan pendaftaran
+
+Peralihan ini selesai pada 16 Disember 2026. Deployment GAS v35 menggunakan POST dan flag `ALLOW_LEGACY_GET` telah dibuang. Langkah di bawah menerangkan urutan peralihan.
 
 1. Deploy GAS `tempah` versi baharu terlebih dahulu. Untuk elak gangguan semasa peralihan, tetapkan Script Property `ALLOW_LEGACY_GET=true` sementara.
 2. Terbitkan frontend `tempah` dan sahkan semakan menggunakan POST dengan rekod ujian.

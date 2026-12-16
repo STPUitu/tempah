@@ -145,10 +145,7 @@ const SPREADSHEETS = [
 - **`maskTel_(val)`** — tunjuk 3 digit pertama + 2 digit akhir (`012••••89`).
 - **`maskAlamat_(val)`** — tunjuk ~10 aksara pertama sahaja (`No 12, Jal…`).
 
-> Ketiga-tiga fungsi mask hanya digunakan bila `MASK_PII = true`. Ia dipanggil di dalam
-> `results.push(...)` untuk menapis emel/tel/alamat sebelum dipulangkan. Nama & produk
-> tidak di-mask (pemilik perlu cam rekod sendiri; nama sahaja rendah risiko). Endpoint
-> `/exec` bersifat awam, jadi masking mengurangkan pendedahan bila IC di-brute-force.
+Dengan `MASK_PII = true`, respons menutup nama, e-mel, telefon, alamat dan nota. Jenis produk dan pautan slip dikekalkan untuk paparan tempahan.
 
 ---
 
@@ -168,10 +165,17 @@ tiada perubahan backend diperlukan.
 - `display: "standalone"` — buka tanpa UI pelayar bila dipasang.
 - `icons` — `icon-192.png` (192×192) dan `icon-512.png` (512×512), `purpose: "any maskable"`.
 
+### Popup dan keadaan loading
+
+- `index.html` menggunakan elemen `dialog` untuk pengesahan produk, arahan log masuk, validasi semakan dan butiran tempahan. `showModal()` mengekalkan fokus dalam dialog dan menyokong Escape. Dialog validasi memulangkan fokus ke medan yang berkaitan.
+- `cariTempahan()` menolak klik berulang ketika permintaan masih berjalan, memaparkan loader tiga blok Clay, dan menggantikannya dengan hasil atau mesej ralat. Permintaan tamat masa selepas 30 saat.
+- CSS mengawal animasi masuk dan loader. `prefers-reduced-motion: reduce` menyahaktifkan kedua-dua animasi.
+
 ### `sw.js` — Strategi Cache
-- **Network-first** untuk request ke `script.google.com` (data semakan sentiasa terkini; fallback JSON `{ok:false, error:'offline'}` jika gagal).
-- **Cache-first** untuk shell statik (`index.html`, `manifest.json`, ikon) — fallback ke `index.html` jika offline dan fail tidak dalam cache.
-- `CACHE_NAME` (cth `stpu-cache-v3`) — **naikkan versi** setiap kali `ASSETS_TO_CACHE` atau fail yang di-cache berubah, supaya `activate` event membersihkan cache lama.
+
+- `stpu-cache-v12` menyimpan shell statik dalam skop `/tempah/`. Navigasi mencuba rangkaian dahulu sebelum menggunakan shell tempatan jika luar talian. Aset shell yang lain diperoleh daripada cache dahulu.
+- Permintaan POST semakan ke Apps Script melalui rangkaian. Semasa aktivasi, worker membersihkan versi cache lama berawalan `stpu-cache-`.
+- Naikkan versi `CACHE_NAME` apabila shell yang dicache berubah.
 
 ---
 
