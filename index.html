@@ -326,24 +326,23 @@
     }
     .maklum-card:hover .btn-maklum-action { background: #4a148c; }
 
-    .modal-overlay {
-      display: none; position: fixed; inset: 0;
-      background: rgba(0,0,0,.5); z-index: 200;
-      align-items: center; justify-content: center;
-      padding: 16px; backdrop-filter: blur(3px);
-    }
-    .modal-overlay.open { display: flex; }
     .modal {
-      background: white; border-radius: 18px;
-      padding: 28px 24px 24px; max-width: 420px; width: 100%;
-      text-align: center;
-      box-shadow: 0 24px 60px rgba(0,0,0,.22);
-      animation: pop .2s ease;
+      padding: clamp(20px, 5vw, 32px); width: min(100%, 430px); text-align: center;
     }
-    @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-    .modal .big-icon { font-size: 38px; margin-bottom: 10px; }
-    .modal h3 { font-size: 16px; font-weight: 800; color: var(--green-dark); margin-bottom: 7px; }
-    .modal p  { font-size: 12.5px; color: #666; margin-bottom: 14px; line-height: 1.6; }
+    .modal h3 { font-size: clamp(19px, 6vw, 24px); font-weight: 800; color: var(--green-dark); margin-bottom: 8px; }
+    .modal p { font-size: 13px; color: #485c4e; margin-bottom: 18px; line-height: 1.6; }
+    .clay-icon {
+      display: grid; place-items: center; width: 62px; height: 62px; margin: 1px auto 19px;
+      border-radius: 21px; font-size: 25px; color: #236341;
+      background: linear-gradient(135deg,#effff0,#9ed5aa);
+      box-shadow: inset 0 2px 2px #fff, inset 0 -4px 9px #38865733, 0 5px 0 #77ac87, 0 9px 17px #285e4133;
+    }
+    .clay-icon-warning {
+      color: #784d08; background: linear-gradient(135deg,#fff8dc,#ffd782);
+      box-shadow: inset 0 2px 2px #fff, inset 0 -4px 9px #bd831b38, 0 5px 0 #d8a548, 0 9px 17px #7f5b2033;
+    }
+    .modal .btn-confirm { box-shadow: 0 3px 0 #225d34; }
+    .modal a.btn-confirm { text-decoration: none; }
     .modal-product {
       background: var(--green-bg); border-radius: 10px;
       padding: 10px 14px; font-size: 13.5px; font-weight: 800;
@@ -515,16 +514,11 @@
     .btn-slip-na { font-size: 11.5px; color: var(--text-muted); font-style: italic; }
 
     .loading-spinner {
-      text-align: center; padding: 28px;
-      color: var(--text-muted); font-size: 13px;
+      display: grid; justify-items: center; gap: 8px; margin-top: 12px; padding: 22px 16px;
+      border-radius: 17px; background: linear-gradient(155deg, #fcfffc, #eaf6ed);
+      box-shadow: inset 0 1px #fff, 0 4px 0 #cfe4d5, 0 12px 25px #30593c15;
+      text-align: center; color: #345342; font-size: 13px; font-weight: 700;
     }
-    .spinner {
-      display: inline-block; width: 28px; height: 28px;
-      border: 3px solid #c8e6c9; border-top-color: var(--green-mid);
-      border-radius: 50%; animation: spin .7s linear infinite; margin-bottom: 10px;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
     .footer {
       text-align: center; margin-top: 44px;
       font-size: 11px; color: #888; line-height: 1.7;
@@ -569,27 +563,7 @@
     .odo-sep { display: inline-block; height: 1.15em; }
 
     /* Popup 3D */
-    .pop3d-overlay {
-      position: fixed; inset: 0; z-index: 9999; display: none;
-      align-items: center; justify-content: center; padding: 18px;
-      background: rgba(12,32,14,.55); backdrop-filter: blur(6px);
-      perspective: 1200px;
-    }
-    .pop3d-overlay.open { display: flex; animation: popFade .25s ease both; }
-    @keyframes popFade { from { opacity: 0; } to { opacity: 1; } }
-    .pop3d-card {
-      width: min(460px, 100%); max-height: 88vh; overflow: auto;
-      background: #fff; border-radius: 20px; position: relative;
-      box-shadow: 0 40px 80px rgba(0,0,0,.35), 0 0 0 1.5px rgba(255,255,255,.4) inset;
-      transform-style: preserve-3d;
-      animation: popIn3d .7s cubic-bezier(.17,.9,.25,1.15) both;
-      transition: transform .15s ease-out;
-    }
-    @keyframes popIn3d {
-      0%   { opacity: 0; transform: rotateX(-38deg) rotateY(14deg) translateZ(-260px) scale(.82); }
-      60%  { opacity: 1; }
-      100% { opacity: 1; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0) scale(1); }
-    }
+    .pop3d-card { width: min(460px, 100%); position: relative; }
     .pop3d-head {
       padding: 20px 22px 16px; color: #fff;
       background: linear-gradient(135deg, #1b5e20 0%, #43a047 100%);
@@ -600,17 +574,67 @@
     .pop3d-close {
       position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
       border: none; background: rgba(255,255,255,.22); color: #fff; font-size: 16px; cursor: pointer;
-      transform: translateZ(40px);
     }
     .pop3d-close:hover { background: rgba(255,255,255,.4); }
-    .pop3d-qty { display: flex; align-items: baseline; gap: 8px; padding: 16px 22px 0; transform: translateZ(30px); }
+    .pop3d-qty { display: flex; align-items: baseline; gap: 8px; padding: 16px 22px 0; }
     .pop3d-qty .big { font-size: 38px; font-weight: 800; color: var(--green-dark); }
     .pop3d-qty .lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--text-muted); }
     .pop3d-card .status-timeline { padding-top: 14px; }
     @media (prefers-reduced-motion: reduce) {
-      .result-card, .pop3d-card, .pop3d-overlay.open { animation: none !important; }
+      .result-card { animation: none !important; }
       .odo-strip { transition: none !important; }
       .result-card:hover { transform: none; }
+    }
+
+    body:has(dialog.clay-dialog[open]) { overflow: hidden; }
+    dialog.clay-dialog {
+      position: fixed; inset: 0; margin: 0; padding: 16px;
+      width: 100%; height: 100%; max-width: none; max-height: none;
+      border: 0; background: transparent; color: inherit;
+      align-items: center; justify-content: center; overflow: hidden;
+    }
+    dialog.clay-dialog:not([open]) { display: none; }
+    dialog.clay-dialog[open] { display: flex; }
+    dialog.clay-dialog::backdrop {
+      background: #101e1acc; backdrop-filter: blur(6px);
+      animation: clay-fade .22s ease both;
+    }
+    @keyframes clay-fade { from { opacity: 0; } to { opacity: 1; } }
+    .clay-dialog[open] > .clay-panel {
+      max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
+      background: linear-gradient(150deg, #f9fffa, #edf7ee 74%, #e5f0e7);
+      border: 1px solid #fefffe; border-radius: 26px;
+      box-shadow: inset 0 2px 0 #fff, inset 0 -5px 10px #b4cfbf55,
+                  0 7px 0 #8fada0, 0 26px 60px #091c1580;
+      animation: clay-rise .42s cubic-bezier(.18,.75,.25,1.15) both;
+      transform-origin: 50% 70%;
+    }
+    @keyframes clay-rise {
+      from { opacity: 0; transform: perspective(850px) translateY(22px) rotateX(17deg) scale(.93); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      dialog.clay-dialog::backdrop, .clay-dialog[open] > .clay-panel { animation: none; }
+    }
+
+    .clay-loader {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; height: 36px; padding: 4px 0;
+    }
+    .clay-loader > span {
+      width: 14px; height: 14px; border-radius: 5px;
+      background: linear-gradient(145deg, #c3eac2, #62ad74);
+      box-shadow: inset 1px 1px 2px #ffffffb8, inset -1px -3px 4px #23603d42, 0 3px 0 #48865b, 0 6px 8px #184b3630;
+      animation: clay-step 1.05s cubic-bezier(.4,0,.25,1) infinite both;
+    }
+    .clay-loader > span:nth-child(2) { animation-delay: .12s; }
+    .clay-loader > span:nth-child(3) { animation-delay: .24s; }
+    @keyframes clay-step {
+      0%, 60%, 100% { transform: translateY(0) scale(1.08,.88); }
+      30% { transform: translateY(-10px) rotate(-9deg) scale(.92,1.08); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .clay-loader > span { animation: none; }
     }
   </style>
 </head>
@@ -807,7 +831,7 @@
         </div>
       </div>
       <div id="semakResult"></div>
-      <div class="pop3d-overlay" id="pop3d" role="dialog" aria-modal="true" aria-label="Butiran tempahan"></div>
+      <dialog class="clay-dialog" id="pop3d" aria-label="Butiran tempahan"></dialog>
     </div>
   </div>
 
@@ -878,10 +902,10 @@
   </div>
 
 
-  <div class="modal-overlay" id="modalOverlay">
-    <div class="modal">
-      <div class="big-icon">📋</div>
-      <h3>Pengesahan Produk</h3>
+  <dialog class="clay-dialog" id="modalOverlay" aria-labelledby="productDialogTitle">
+    <div class="modal clay-panel">
+      <div class="clay-icon" aria-hidden="true"><i class="fas fa-clipboard-list"></i></div>
+      <h3 id="productDialogTitle">Pengesahan Produk</h3>
       <p>Anda akan dibawa ke borang tempahan untuk:</p>
       <div class="modal-product" id="modalProductName">—</div>
       <div class="modal-meta">
@@ -905,7 +929,28 @@
         </button>
       </div>
     </div>
-  </div>
+  </dialog>
+
+  <dialog class="clay-dialog" id="registrationDialog" aria-labelledby="registrationTitle" aria-describedby="registrationDescription">
+    <div class="modal clay-panel">
+      <div class="clay-icon" aria-hidden="true"><i class="fas fa-user-lock"></i></div>
+      <h3 id="registrationTitle">Daftar atau Log Masuk</h3>
+      <p id="registrationDescription">Log masuk dengan akaun Google untuk meneruskan tempahan produk unggas.</p>
+      <div class="modal-btns">
+        <form method="dialog" style="display:contents"><button class="btn-cancel" autofocus>Batal</button></form>
+        <a class="btn-confirm" href="https://stpuitu.github.io/daftar/">Daftar / Log Masuk</a>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="clay-dialog" id="lookupWarning" aria-labelledby="lookupWarningTitle" aria-describedby="lookupWarningText">
+    <div class="modal clay-panel">
+      <div class="clay-icon clay-icon-warning" aria-hidden="true"><i class="fas fa-exclamation"></i></div>
+      <h3 id="lookupWarningTitle">Maklumat Belum Lengkap</h3>
+      <p id="lookupWarningText"></p>
+      <form method="dialog" class="modal-btns"><button class="btn-confirm" autofocus>Baik</button></form>
+    </div>
+  </dialog>
 
   <div class="footer">
     <img src="https://raw.githubusercontent.com/BurnDVS/sspk-public-assets/main/logos/4%20Malaysia%20Madani.png" alt="Malaysia Madani"><br>
@@ -973,29 +1018,42 @@
 
     function bukaTempahan(nama, harga, min, url) {
       if (!profilLengkap()) {
-        if (confirm('Anda perlu mendaftar / log masuk dahulu sebelum membuat tempahan.\n\nTekan OK untuk ke halaman Daftar / Log Masuk.')) {
-          window.location.href = 'https://stpuitu.github.io/daftar/';
-        }
+        document.getElementById('registrationDialog').showModal();
         return;
       }
       targetUrl = url;
       document.getElementById('modalProductName').textContent = nama;
       document.getElementById('modalHarga').textContent = harga;
       document.getElementById('modalMin').textContent = min;
-      document.getElementById('modalOverlay').classList.add('open');
+      document.getElementById('modalOverlay').showModal();
     }
     function tutupModal() {
-      document.getElementById('modalOverlay').classList.remove('open');
-      targetUrl = '';
+      document.getElementById('modalOverlay').close();
     }
     function teruskan() {
-      if (targetUrl && !profilLengkap()) { window.location.href = 'https://stpuitu.github.io/daftar/'; return; }
+      if (targetUrl && !profilLengkap()) {
+        tutupModal();
+        document.getElementById('registrationDialog').showModal();
+        return;
+      }
       if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
       tutupModal();
     }
-    document.getElementById('modalOverlay').addEventListener('click', function(e) {
-      if (e.target === this) tutupModal();
+    document.getElementById('modalOverlay').addEventListener('close', function() { targetUrl = ''; });
+    document.querySelectorAll('.clay-dialog').forEach(function(dialog) {
+      dialog.addEventListener('click', function(event) {
+        if (event.target === dialog) dialog.close();
+      });
     });
+    const lookupWarning = document.getElementById('lookupWarning');
+    lookupWarning.addEventListener('close', function() {
+      document.getElementById(lookupWarning.dataset.field).focus();
+    });
+    function showLookupWarning(field, message) {
+      lookupWarning.dataset.field = field;
+      document.getElementById('lookupWarningText').textContent = message;
+      lookupWarning.showModal();
+    }
 
     function formatIC(input) {
       let val = input.value.replace(/\D/g, '');
@@ -1013,23 +1071,27 @@
     function cariTempahan() {
       const ic = document.getElementById('inputIC').value.replace(/\D/g, '');
       const tel4 = document.getElementById('inputTel4').value.replace(/\D/g, '');
-      if (ic.length !== 12) { alert('Sila masukkan nombor IC yang lengkap.'); return; }
-      if (tel4.length !== 4) { alert('Sila masukkan 4 digit akhir no. telefon.'); return; }
       const btn = document.getElementById('btnCari');
+      if (btn.disabled) return;
+      if (ic.length !== 12) { showLookupWarning('inputIC', 'Sila masukkan nombor IC yang lengkap.'); return; }
+      if (tel4.length !== 4) { showLookupWarning('inputTel4', 'Sila masukkan 4 digit akhir no. telefon.'); return; }
       btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mencari...';
+      btn.textContent = 'Mencari…';
       document.getElementById('semakResult').innerHTML =
-        '<div class="loading-spinner"><div class="spinner"></div><br>Sedang mencari dalam semua rekod tempahan...</div>';
+        '<div class="loading-spinner" role="status"><span class="clay-loader" aria-hidden="true"><span></span><span></span><span></span></span><span>Sedang menyemak rekod tempahan…</span></div>';
 
       function onError(msg) {
         var teks = (typeof msg === 'string' && msg.indexOf('Terlalu banyak') === 0) ? msg : 'Ralat semasa mencari. Sila cuba lagi.';
         document.getElementById('semakResult').innerHTML =
-          '<div class="result-empty"><div class="big">⚠️</div>' + esc(teks) + '</div>';
+          '<div class="result-empty" role="status"><div class="big">⚠️</div>' + esc(teks) + '</div>';
         btn.disabled = false;
         btn.innerHTML = '<i class="fas fa-search"></i> Cari';
       }
 
+      const controller = new AbortController();
+      const timeout = setTimeout(function() { controller.abort(); }, 30000);
       fetch(EXEC_URL, {
+        signal: controller.signal,
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'semak', ic: ic, tel4: tel4 })
@@ -1039,7 +1101,8 @@
           if (data && data.ok) paparHasil(data.results);
           else onError(data && data.error);
         })
-        .catch(onError);
+        .catch(onError)
+        .finally(function() { clearTimeout(timeout); });
     }
 
     // Escape data dari server sebelum masuk innerHTML (elak XSS).
@@ -1108,7 +1171,7 @@
 
       if (!results || results.length === 0) {
         container.innerHTML =
-          '<div class="result-empty"><div class="big">📭</div><strong>Tiada rekod ditemui.</strong><br>Sila pastikan nombor IC dan 4 digit akhir telefon (seperti dalam borang tempahan) betul, atau hubungi Admin.</div>';
+          '<div class="result-empty" role="status"><div class="big">📭</div><strong>Tiada rekod ditemui.</strong><br>Sila pastikan nombor IC dan 4 digit akhir telefon (seperti dalam borang tempahan) betul, atau hubungi Admin.</div>';
         return;
       }
 
@@ -1187,7 +1250,7 @@
         ? '<a class="btn-slip" href="' + esc(slipHref) + '" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt"></i> Lihat Slip Tempahan</a>'
         : '<span class="btn-slip-na"><i class="fas fa-clock"></i> Slip belum tersedia</span>';
       ov.innerHTML =
-        '<div class="pop3d-card" id="pop3dCard">' +
+        '<div class="pop3d-card clay-panel">' +
           '<button type="button" class="pop3d-close" aria-label="Tutup" onclick="tutupPopup()">✕</button>' +
           '<div class="pop3d-head"><div class="pt">' + (esc(r.produk) || '—') + '</div><div class="ps">' + esc(r.timestamp) + '</div></div>' +
           '<div class="pop3d-qty"><span class="big"><span class="odo" id="popOdo"></span></span><span class="lbl">Kuantiti</span></div>' +
@@ -1202,32 +1265,17 @@
           '</div>' +
           '<div class="result-footer">' + slip + '</div>' +
         '</div>';
-      ov.classList.add('open');
+      ov.showModal();
       const qty = String(r.kuantiti == null ? '' : r.kuantiti).trim();
       const odoEl = document.getElementById('popOdo');
       if (/^\d+$/.test(qty)) odometer(odoEl, qty); else odoEl.textContent = qty || '—';
-      const card = document.getElementById('pop3dCard');
-      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!reduce) {
-        ov.onmousemove = function(e) {
-          const b = card.getBoundingClientRect();
-          const dx = (e.clientX - (b.left + b.width / 2)) / b.width;
-          const dy = (e.clientY - (b.top + b.height / 2)) / b.height;
-          card.style.setProperty('--ry', (dx * 10).toFixed(2) + 'deg');
-          card.style.setProperty('--rx', (-dy * 10).toFixed(2) + 'deg');
-          card.style.transform = 'rotateX(' + (-dy * 10).toFixed(2) + 'deg) rotateY(' + (dx * 10).toFixed(2) + 'deg)';
-        };
-      }
-      ov.onclick = function(e) { if (e.target === ov) tutupPopup(); };
-      document.addEventListener('keydown', popEsc);
-      const cl = ov.querySelector('.pop3d-close'); if (cl) cl.focus();
     }
-    function popEsc(e) { if (e.key === 'Escape') tutupPopup(); }
     function tutupPopup() {
-      const ov = document.getElementById('pop3d');
-      ov.classList.remove('open'); ov.innerHTML = ''; ov.onmousemove = null;
-      document.removeEventListener('keydown', popEsc);
+      document.getElementById('pop3d').close();
     }
+    document.getElementById('pop3d').addEventListener('close', function(event) {
+      event.currentTarget.replaceChildren();
+    });
 
     // Daftar service worker untuk keupayaan PWA (install ke skrin utama, akses offline shell).
     // Hanya jalan bila dilayan dari GitHub Pages (HTTPS) - di Apps Script (/exec)
