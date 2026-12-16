@@ -3,6 +3,7 @@
 <head>
   <base target="_top">
   <meta charset="UTF-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>S.T.P.U - Sistem Tempahan Produk Unggas</title>
   <link rel="manifest" href="manifest.json">
@@ -662,7 +663,7 @@
           <div class="tile-label">Lokasi Pungutan</div>
           <div class="tile-value">
             Institut Teknologi Unggas<br>Masjid Tanah, Melaka<br>
-            <a href="https://maps.app.goo.gl/FNMtEZ4jbq6rXnFp6" target="_blank"><i class="fas fa-directions"></i> Buka Google Maps</a>
+            <a href="https://maps.app.goo.gl/FNMtEZ4jbq6rXnFp6" target="_blank" rel="noopener noreferrer"><i class="fas fa-directions"></i> Buka Google Maps</a>
           </div>
         </div>
       </div>
@@ -671,7 +672,7 @@
         <div class="tile-body">
           <div class="tile-label">Hubungi Kami</div>
           <div class="tile-value">
-            <a href="https://tempahprodukitu.wasap.my" target="_blank" style="color:var(--wa-green);">
+            <a href="https://tempahprodukitu.wasap.my" target="_blank" rel="noopener noreferrer" style="color:var(--wa-green);">
               <i class="fab fa-whatsapp"></i> WhatsApp Admin
             </a><br>
             <span style="font-size:11px;font-weight:500;color:var(--text-muted);">Sebarang pertanyaan tempahan</span>
@@ -825,7 +826,7 @@
 
     <div class="maklum-grid">
 
-      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSeP3Mm1mUZ2t5tYZaWCHwsJesPG0lRA_o0-oEvxpcl-Dv_4PA/viewform" target="_blank">
+      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSeP3Mm1mUZ2t5tYZaWCHwsJesPG0lRA_o0-oEvxpcl-Dv_4PA/viewform" target="_blank" rel="noopener noreferrer">
         <div class="maklum-card-top">
           <div class="maklum-icon"><i class="fas fa-egg"></i></div>
           <div class="maklum-title-wrap">
@@ -841,7 +842,7 @@
         </div>
       </a>
 
-      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSdlHEHDBYHI2IzkjyDMTTMQpT48ikmOVZnSB3GDwMrrFQxpew/viewform" target="_blank">
+      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSdlHEHDBYHI2IzkjyDMTTMQpT48ikmOVZnSB3GDwMrrFQxpew/viewform" target="_blank" rel="noopener noreferrer">
         <div class="maklum-card-top">
           <div class="maklum-icon"><i class="fas fa-kiwi-bird"></i></div>
           <div class="maklum-title-wrap">
@@ -857,7 +858,7 @@
         </div>
       </a>
 
-      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSe6qJb7vXta-qEwRrOZWPlTw6ntvWHMmOf1rXcBw5_pGQJDww/viewform" target="_blank">
+      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSe6qJb7vXta-qEwRrOZWPlTw6ntvWHMmOf1rXcBw5_pGQJDww/viewform" target="_blank" rel="noopener noreferrer">
         <div class="maklum-card-top">
           <div class="maklum-icon"><i class="fas fa-dove"></i></div>
           <div class="maklum-title-wrap">
@@ -911,7 +912,7 @@
     <strong>Copyright &copy; 2026 Institut Teknologi Unggas</strong><br>
     Jabatan Perkhidmatan Veterinar Malaysia<br>
     <span style="margin-top:6px;display:inline-block;">
-      <a href="https://tempahprodukitu.wasap.my" target="_blank" style="color:var(--wa-green);font-weight:700;text-decoration:none;">
+      <a href="https://tempahprodukitu.wasap.my" target="_blank" rel="noopener noreferrer" style="color:var(--wa-green);font-weight:700;text-decoration:none;">
         <i class="fab fa-whatsapp"></i> WhatsApp Admin
       </a>
     </span>
@@ -936,14 +937,7 @@
         document.getElementById('semakResult').innerHTML = '';
         document.getElementById('inputIC').value = '';
         document.getElementById('inputTel4').value = '';
-        try {
-          var pf = JSON.parse(localStorage.getItem('stpu_profil') || 'null');
-          if (pf && pf.ic && pf.tel) {
-            var d = String(pf.ic).replace(/\D/g, '');
-            if (d.length === 12) { document.getElementById('inputIC').value = d.slice(0,6) + '-' + d.slice(6,8) + '-' + d.slice(8); }
-            document.getElementById('inputTel4').value = String(pf.tel).replace(/\D/g, '').slice(-4);
-          }
-        } catch (e) {}
+
       }
 
       if (name === 'utama') {
@@ -961,13 +955,22 @@
     }
 
     let targetUrl = '';
-    // Pendaftaran wajib: profil (nama, IC, tel, alamat) dari halaman Daftar mesti ada sebelum borang dibuka
+    // Penanda aliran pendaftaran pada tab semasa.
     function profilLengkap() {
       try {
-        var p = JSON.parse(localStorage.getItem('stpu_profil') || 'null');
-        return !!(p && p.nama && p.ic && p.tel && p.alamat);
+        const oldProfile = localStorage.getItem('stpu_profil');
+        if (oldProfile !== null) {
+          localStorage.removeItem('stpu_profil');
+          const profile = JSON.parse(oldProfile);
+          if (profile && profile.nama && profile.ic && profile.tel && profile.alamat) {
+            sessionStorage.setItem('stpu_registration_complete', '1');
+          }
+        }
+        return sessionStorage.getItem('stpu_registration_complete') === '1';
       } catch (e) { return false; }
     }
+    profilLengkap();
+
     function bukaTempahan(nama, harga, min, url) {
       if (!profilLengkap()) {
         if (confirm('Anda perlu mendaftar / log masuk dahulu sebelum membuat tempahan.\n\nTekan OK untuk ke halaman Daftar / Log Masuk.')) {
@@ -985,23 +988,9 @@
       document.getElementById('modalOverlay').classList.remove('open');
       targetUrl = '';
     }
-    // Isi automatik Nama/IC/Telefon/Alamat dalam Google Form dari profil yang disimpan semasa daftar (origin sama: stpuitu.github.io)
-    function urlIsiAuto(url) {
-      try {
-        var p = JSON.parse(localStorage.getItem('stpu_profil') || 'null');
-        if (!p || !p.nama || !p.ic || !p.tel || !p.alamat) return url;
-        var telId = url.indexOf('1zHTy52HjEX') > -1 ? '1375411851' : '2107631373';
-        var q = ['usp=pp_url',
-          'entry.1876663007=' + encodeURIComponent(p.nama),
-          'entry.1668365068=' + encodeURIComponent(p.ic),
-          'entry.' + telId + '=' + encodeURIComponent(p.tel),
-          'entry.2035230966=' + encodeURIComponent(p.alamat)];
-        return url + (url.indexOf('?') > -1 ? '&' : '?') + q.join('&');
-      } catch (e) { return url; }
-    }
     function teruskan() {
       if (targetUrl && !profilLengkap()) { window.location.href = 'https://stpuitu.github.io/daftar/'; return; }
-      if (targetUrl) window.open(urlIsiAuto(targetUrl), '_blank');
+      if (targetUrl) window.open(targetUrl, '_blank', 'noopener,noreferrer');
       tutupModal();
     }
     document.getElementById('modalOverlay').addEventListener('click', function(e) {
@@ -1022,9 +1011,9 @@
     const EXEC_URL = 'https://script.google.com/macros/s/AKfycbwM6Pt7SJR-_Y_m5vJtgZ_kgqoke5lCh5T4oByrE1lm8fR97pwH4EuRYoejEANd4VNF3g/exec';
 
     function cariTempahan() {
-      const ic = document.getElementById('inputIC').value.trim();
+      const ic = document.getElementById('inputIC').value.replace(/\D/g, '');
       const tel4 = document.getElementById('inputTel4').value.replace(/\D/g, '');
-      if (!ic || ic.length < 12) { alert('Sila masukkan nombor IC yang lengkap.'); return; }
+      if (ic.length !== 12) { alert('Sila masukkan nombor IC yang lengkap.'); return; }
       if (tel4.length !== 4) { alert('Sila masukkan 4 digit akhir no. telefon.'); return; }
       const btn = document.getElementById('btnCari');
       btn.disabled = true;
@@ -1040,25 +1029,17 @@
         btn.innerHTML = '<i class="fas fa-search"></i> Cari';
       }
 
-      if (window.google && window.google.script && window.google.script.run) {
-        // Dilayan dari Apps Script (/exec) - guna google.script.run
-        google.script.run
-          .withSuccessHandler(paparHasil)
-          .withFailureHandler(onError)
-          .semakTempahan(ic, tel4);
-      } else {
-        // Dilayan dari luar (GitHub Pages PWA dsb) - guna fetch ke /exec sebagai API
-        fetch(EXEC_URL + '?action=semak&ic=' + encodeURIComponent(ic) + '&tel4=' + encodeURIComponent(tel4))
-          .then(function(res) { return res.json(); })
-          .then(function(data) {
-            if (data && data.ok) {
-              paparHasil(data.results);
-            } else {
-              onError(data && data.error);
-            }
-          })
-          .catch(onError);
-      }
+      fetch(EXEC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'semak', ic: ic, tel4: tel4 })
+      })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.ok) paparHasil(data.results);
+          else onError(data && data.error);
+        })
+        .catch(onError);
     }
 
     // Escape data dari server sebelum masuk innerHTML (elak XSS).
