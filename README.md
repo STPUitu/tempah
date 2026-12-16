@@ -43,7 +43,7 @@ Google Sheets (6 produk) -> JSON { ok, results: [...] }
 | :--- | :--- |
 | `index.html` | Antara muka pengguna penuh (PWA) — Senarai Produk, Semakan Status (dengan timeline status visual), Maklumbalas. Dihoskan di GitHub Pages. |
 | `manifest.json` | Konfigurasi PWA (nama, ikon, `start_url`, mod `standalone`) untuk "Add to Home Screen". |
-| `sw.js` | Service worker — cache shell statik untuk akses pantas, network-first untuk panggilan API. |
+| `sw.js` | Service worker — cache shell statik, navigasi network-first dan akses shell ketika luar talian. |
 | `icon-192.png`, `icon-512.png` | Ikon aplikasi S.T.P.U. |
 | `Code.gs` | Backend Google Apps Script — konfigurasi ID Spreadsheet, `doPost`/`handleSemak_` (API + redirect, validasi IC, JSON error handling), carian `semakTempahan_` (cache + auto-detect lajur), dan diagnostik `debugHeaders`. |
 | `appsscript.json` | Manifest projek Apps Script (timezone, akses web app). |
@@ -92,12 +92,18 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 * Sistem ini menegaskan polisi tanpa ejen/orang tengah. Segala urus niaga dan bayaran hanya dilakukan secara bersemuka semasa pengambilan produk di lokasi Masjid Tanah, Melaka.
 
 - Pengguna mendaftar / log masuk di https://stpuitu.github.io/daftar/ (Google Sign-In). Penanda pendaftaran disimpan dalam `sessionStorage` pada tab yang sama.
-- `urlIsiAuto()` dalam `index.html` menambah `usp=pp_url&entry.…` pada pautan 6 Google Form produk: nama `1876663007`, IC `1668365068`, alamat `2035230966`, telefon `2107631373` (Telur Ayam Kampung Bernas: `1375411851`).
-- Jika ID medan borang berubah, kemas kini ID dalam `urlIsiAuto()`. Tiada profil → pengguna dihalakan ke halaman Daftar (pendaftaran wajib sebelum buka borang; had: gate di halaman sahaja, orang yang ada pautan Google Form terus masih boleh membukanya).
-- **Semakan pendaftaran (Dis 2026):** trigger tiap jam `semakPendaftaran()` padan IC tempahan baharu dengan DB Daftar; yang tiada dicatat di tab `SEMAKAN_TAK_DAFTAR` (spreadsheet DB Daftar). Sheet respons tidak diubah. Larian pertama = garis dasar (tempahan lama tidak ditanda). Pasang sekali: `pasangSemakanSekali()`. Kod ini di editor (head) sahaja, deployment web app kekal v34.
-- Cache service worker: `stpu-cache-v11`.
+- Pengguna mengisi butiran terus dalam Google Forms. Pautan borang dibuka tanpa parameter yang mengandungi data peribadi. Akses pautan terus ditentukan oleh tetapan borang.
+- **Semakan pendaftaran (Dis 2026):** trigger `semakPendaftaran()` membandingkan tempahan baharu dengan DB Daftar dan merekodkan padanan yang tiada dalam tab `SEMAKAN_TAK_DAFTAR`. Larian pertama menetapkan garis dasar.
+- Apps Script web app menggunakan v35. Semakan menggunakan POST dan flag peralihan `ALLOW_LEGACY_GET` telah dibuang.
+- Cache service worker: `stpu-cache-v12`.
+
+## Popup 3D dan loading (16 Disember 2026)
+
+- **Buat Tempahan** membuka popup **Daftar atau Log Masuk** jika sesi belum lengkap, atau popup **Pengesahan Produk** jika penanda pendaftaran tersedia.
+- Semakan status menggunakan popup validasi untuk IC atau empat digit akhir telefon yang belum lengkap. Apabila popup ditutup, fokus kembali ke medan yang perlu diisi. Butang **Butiran** membuka popup rekod tempahan.
+- Semasa semakan berlangsung, loader tiga blok Clay muncul sehingga hasil atau mesej ralat tersedia. Popup boleh ditutup dengan butang batal atau tutup, Escape, atau klik di luar kad. Tetapan **Kurangkan Gerakan** menghentikan animasi popup dan blok loader.
 
 ## 🛡️ Semakan Tempahan (Dis 2026)
 - Permintaan semakan dihadkan: 8 semakan setiap IC dan 300 semakan keseluruhan bagi tetingkap 10 minit (`RATE_PER_IC`, `RATE_GLOBAL`, `RATE_WINDOW` dalam `Code.gs`). Melebihi had → `ok:false` + mesej "Terlalu banyak cubaan".
 - `MASK_PII=true` kini turut menutup nama (`AH•• BI•• AL••`) dan nota (10 aksara pertama), selain e-mel, telefon dan alamat. `slipUrl` dikekalkan kerana pembeli memerlukan pautan slip.
-- **Kunci kedua semakan (Dis 2026, GAS v34):** Semakan tempahan memerlukan `tel4` = 4 digit akhir no. telefon yang digunakan dalam borang tempahan. Tanpa `tel4` tepat 4 digit → `ok:false`; `tel4` salah → `ok:true, results:[]` (sama seperti tiada rekod, tidak mendedahkan IC wujud). Cache dikunci mengikut IC + tel4.
+- **Kunci kedua semakan (Dis 2026, GAS v35):** Semakan tempahan memerlukan `tel4` = 4 digit akhir no. telefon yang digunakan dalam borang tempahan. Tanpa `tel4` tepat 4 digit → `ok:false`; `tel4` salah → `ok:true, results:[]` (sama seperti tiada rekod, tidak mendedahkan IC wujud). Cache dikunci mengikut IC + tel4.
