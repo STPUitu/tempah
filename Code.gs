@@ -79,11 +79,8 @@ function doGet(e) {
     return jsonOutput_({ ok: false, error: 'Sila buka semula halaman semakan STPU.', results: [] });
   }
 
-  // Tiada parameter -> redirect ke PWA.
-  return HtmlService.createHtmlOutput(
-      '<script>window.top.location.href="' + PWA_URL + '";</script>' +
-      '<p>Mengalihkan ke <a href="' + PWA_URL + '">' + PWA_URL + '</a>...</p>'
-  );
+  // Tiada HtmlService: elak fungsi server dipanggil orang luar.
+  return ContentService.createTextOutput('Buka ' + PWA_URL + '').setMimeType(ContentService.MimeType.TEXT);
 }
 
 function doPost(e) {
