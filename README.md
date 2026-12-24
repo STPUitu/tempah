@@ -96,7 +96,7 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 - Nama, IC, telefon dan alamat diambil daripada DB Daftar di server. Pengguna hanya mengisi jumlah dan menandakan pengakuan tiada bayaran.
 - **Semakan pendaftaran (Dis 2026):** trigger `semakPendaftaran()` membandingkan tempahan baharu dengan DB Daftar dan merekodkan padanan yang tiada dalam tab `SEMAKAN_TAK_DAFTAR`. Larian pertama menetapkan garis dasar.
 - Apps Script web app menggunakan v37 (rollback: v36). Semakan menggunakan POST dan flag peralihan `ALLOW_LEGACY_GET` telah dibuang.
-- Cache service worker: `stpu-cache-v14`.
+- Cache service worker: `stpu-cache-v15`.
 
 ## Popup 3D dan loading (16 Disember 2026)
 
@@ -130,3 +130,5 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 ## Animasi telur (24 Disember 2026)
 
 `telur.js` dan `telur.css` memaparkan telur di tengah skrin semasa menyimpan: ia bergoyang sehingga server menjawab, kemudian menetas. Fail yang sama digunakan oleh `tempah`, `daftar` dan `admin`; ubah ketiga-tiganya bersama. Tetapan **Kurangkan Gerakan** dihormati.
+
+**Pautan terus ke produk:** `/tempah/#anak-ayam-kampung` (atau kunci lain dalam `PRODUK`) membuka borang produk itu. Digunakan oleh kad produk di halaman utama.

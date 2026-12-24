@@ -251,6 +251,9 @@ KUNCI.forEach(function(kunci, i) {
   kad.querySelector('.harga').textContent = 'RM' + p.harga.toFixed(2) + ' / ' + p.unit;
   gelang.appendChild(kad);
 });
+// Dari halaman utama: /tempah/#anak-ayam-kampung terus membuka borang produk itu.
+const dariPautan = KUNCI.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : '';
+if (dariPautan) { simpanan('stpu_produk', dariPautan); history.replaceState(null, '', location.pathname); }
 pusingKe(Math.max(0, KUNCI.indexOf(simpanan('stpu_produk'))));
 
 let sentuh = null, baruLeret = 0;
@@ -546,7 +549,8 @@ $('inputTel4').addEventListener('input', function() { this.value = this.value.re
 $('btnCari').addEventListener('click', cariTempahan);
 
 // Kembali dari halaman Daftar: buka semula borang produk yang dipilih.
-if (kelayakan() && simpanan('stpu_produk')) bukaTempahan(simpanan('stpu_produk'));
+if (dariPautan) bukaTempahan(dariPautan);
+else if (kelayakan() && simpanan('stpu_produk')) bukaTempahan(simpanan('stpu_produk'));
 
 // Daftar service worker untuk keupayaan PWA (install ke skrin utama, akses offline shell).
 // Hanya jalan bila dilayan dari GitHub Pages (HTTPS) - di Apps Script (/exec)

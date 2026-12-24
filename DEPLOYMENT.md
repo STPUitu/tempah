@@ -114,7 +114,7 @@ Selepas setup awal, untuk membuat perubahan:
 | `Code.gs`, `appsscript.json` (API) | `git push` + `clasp push --force`, kemudian **Deploy → New version** di Apps Script Editor. |
 | Kedua-dua | Lakukan kedua-duanya secara berasingan seperti di atas. |
 
-> 💡 Service worker (`sw.js`) menggunakan `CACHE_NAME` semasa `stpu-cache-v14`. Jika membuat perubahan besar pada fail yang di-cache, naikkan versi `CACHE_NAME` supaya pengguna sedia ada menerima kemas kini.
+> 💡 Service worker (`sw.js`) menggunakan `CACHE_NAME` semasa `stpu-cache-v15`. Jika membuat perubahan besar pada fail yang di-cache, naikkan versi `CACHE_NAME` supaya pengguna sedia ada menerima kemas kini.
 
 ---
 

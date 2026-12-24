@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'stpu-cache-';
-const CACHE_NAME = CACHE_PREFIX + 'v14';
+const CACHE_NAME = CACHE_PREFIX + 'v15';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
