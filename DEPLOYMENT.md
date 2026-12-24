@@ -151,4 +151,4 @@ Peralihan ini selesai pada 16 Disember 2026. Deployment GAS v35 menggunakan POST
 2. **Deploy → Manage deployments → Edit → New version**. Isi Description. URL `/exec` mesti kekal.
 3. Terbitkan `tempah` dahulu, kemudian `daftar`.
 4. Naikkan `CACHE_NAME` dalam `sw.js` dan `?v=` bagi `app.js` serta `tema.css` pada setiap perubahan besar.
-5. Rollback API: pilih versi 36 dalam Manage deployments dan pulangkan `index.html` kepada commit `1a36abb`. Google Form lama perlu dibuka semula jika sudah ditutup.
+5. Rollback API: pilih versi 37 dalam Manage deployments dan pulangkan `index.html` kepada commit `1a36abb`. Google Form lama perlu dibuka semula jika sudah ditutup.

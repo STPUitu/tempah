@@ -616,6 +616,17 @@ function folderSlip_() {
   return DriveApp.getFolderById(id);
 }
 
+// Beri akses slip tanpa e-mel "Item shared with you"; pembeli sudah menerima e-mel slip STPU.
+// Perlukan Advanced Service "Drive" (v3). Jika gagal, guna cara biasa supaya pembeli tetap boleh membuka slip.
+function kongsiSlip_(pdf, emel) {
+  try {
+    Drive.Permissions.create({ type: 'user', role: 'reader', emailAddress: emel }, pdf.getId(), { sendNotificationEmail: false });
+  } catch (err) {
+    Logger.log('Kongsi senyap gagal, guna addViewer: ' + err);
+    try { pdf.addViewer(emel); } catch (err2) { Logger.log('Kongsi slip gagal: ' + err2); }
+  }
+}
+
 // Jana slip PDF daripada templat, tulis pautan ke sheet, kemudian hantar e-mel. Pulangkan true jika e-mel dihantar.
 function siapkanSlip_(produk, baris) {
   const sheet = helaian_(produk);
@@ -652,7 +663,7 @@ function siapkanSlip_(produk, baris) {
   }
 
   // Hanya pembeli diberi akses; pautan slip tidak dibuka kepada umum.
-  try { pdf.addViewer(emel); } catch (err) { Logger.log('Kongsi slip gagal: ' + err); }
+  kongsiSlip_(pdf, emel);
 
   const cc = produk.telegram === TELEGRAM_PUYUH && emel.toLowerCase() !== EMEL_PEJABAT ? EMEL_PEJABAT : '';
   if (MailApp.getRemainingDailyQuota() < (cc ? 2 : 1)) return false;
