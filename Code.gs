@@ -6,9 +6,10 @@
  *   - UI penuh dihoskan di GitHub Pages (stpuitu.github.io/tempah, index.html).
  *   - /exec di sini hanya melayani:
  *       1. POST action=semak dengan IC dan tel4 dalam badan permintaan.
- *       2. tanpa parameter          -> redirect ke GitHub Pages.
+ *       2. POST action=profil / tempah dengan token ID Google (borang tempahan).
+ *       3. tanpa parameter          -> teks pautan ke GitHub Pages.
  *
- * Aliran data: Google Forms -> Google Sheets -> API ini -> PWA.
+ * Aliran data: borang PWA -> API ini (semak akaun STPU) -> Google Sheets + slip PDF.
  */
 
 // ============================================================
@@ -86,9 +87,11 @@ function doGet(e) {
 function doPost(e) {
   try {
     const raw = (e && e.postData && e.postData.contents) || '';
-    if (raw.length <= 512) {
+    if (raw.length <= 6000) {
       const body = JSON.parse(raw);
-      if (body && body.action === 'semak') return handleSemak_(body);
+      if (body && body.action === 'semak' && raw.length <= 512) return handleSemak_(body);
+      if (body && body.action === 'profil') return jsonOutput_(handleProfil_(body));
+      if (body && body.action === 'tempah') return jsonOutput_(handleTempah_(body));
     }
   } catch (err) {
     // Badan permintaan mesti mengandungi objek JSON yang sah.
@@ -292,16 +295,19 @@ const RATE_PER_IC  = 8;    // maksimum semakan bagi satu IC dalam satu tetingkap
 const RATE_GLOBAL  = 300;  // maksimum semakan keseluruhan dalam satu tetingkap
 const RATE_WINDOW  = 600;  // saat
 
-function rateTick_(cache, key, limit) {
+const RATE_PER_IC_6J = 24; // maksimum semakan bagi satu IC dalam 6 jam
+
+function rateTick_(cache, key, limit, tempoh) {
+  const tetingkap = tempoh || RATE_WINDOW;
   const now = Date.now();
   let n = 0, t0 = now;
   const raw = cache.get(key);
   if (raw) {
     const p = raw.split('|');
-    if (now - Number(p[1]) < RATE_WINDOW * 1000) { n = Number(p[0]) || 0; t0 = Number(p[1]); }
+    if (now - Number(p[1]) < tetingkap * 1000) { n = Number(p[0]) || 0; t0 = Number(p[1]); }
   }
   if (n >= limit) return false;
-  const ttl = Math.max(1, Math.ceil(RATE_WINDOW - (now - t0) / 1000));
+  const ttl = Math.max(1, Math.ceil(tetingkap - (now - t0) / 1000));
   cache.put(key, (n + 1) + '|' + t0, ttl);
   return true;
 }
@@ -313,8 +319,10 @@ function digestKey_(value) {
 function bolehSemak_(ic) {
   try {
     const cache = CacheService.getScriptCache();
-    if (!rateTick_(cache, 'rl_all', RATE_GLOBAL)) return false;
-    return rateTick_(cache, 'rl_ic_' + digestKey_(ic), RATE_PER_IC);
+    // Had setiap IC disemak dahulu supaya cubaan berulang pada satu IC tidak menghabiskan had keseluruhan.
+    if (!rateTick_(cache, 'rl_ic_' + digestKey_(ic), RATE_PER_IC)) return false;
+    if (!rateTick_(cache, 'rl_ic6_' + digestKey_(ic), RATE_PER_IC_6J, 21600)) return false;
+    return rateTick_(cache, 'rl_all', RATE_GLOBAL);
   } catch (e) { return false; }
 }
 
@@ -373,6 +381,7 @@ function literalCell_(value) {
 }
 
 function semakPendaftaran() {
+  try { ulangSlipTertunggak_(); } catch (e) { Logger.log('Ulang slip gagal: ' + e); }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return;
   try {
@@ -421,4 +430,291 @@ function pasangSemakanSekali() {
   ScriptApp.getProjectTriggers().forEach(function(t) { if (t.getHandlerFunction() === 'semakPendaftaran') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('semakPendaftaran').timeBased().everyHours(1).create();
   semakPendaftaran();
+}
+
+// ============================================================
+// BORANG TEMPAHAN STPU (Dis 2026) — menggantikan 6 Google Form
+//   - Hanya akaun Google yang sudah mendaftar STPU (profil lengkap) boleh menempah.
+//   - Nama, IC, telefon dan alamat diambil daripada DB Daftar, bukan daripada pelayar.
+//   - Slip PDF dan e-mel dijana di sini (menggantikan Autocrat).
+// ============================================================
+const GOOGLE_CLIENT_ID = '33569332646-7iheshen1n91soshvl4ctahe7h6jo2na.apps.googleusercontent.com';
+const SLIP_TEMPLATE_ID = '16YwUCGU2f6I3zhl5RbVpoyDtzus5akSucZ4Gk1zc574'; // Google Slides
+const SLIP_FOLDER_PROP = 'SLIP_FOLDER_ID'; // ID folder tertutup disimpan dalam Script Properties, bukan dalam repo awam
+const SLIP_ADMIN       = ['burn.kajang@gmail.com', 'nuradibah@dvs.gov.my']; // admin STPU yang perlu membuka slip
+const EMEL_PEJABAT     = 'tempahanitu@gmail.com';
+const TELEGRAM_AYAM    = 'https://t.me/+SFVi6NMqtg4wNDU9';
+const TELEGRAM_PUYUH   = 'https://t.me/+yJ7Kvr-s2dhlYmU9';
+
+const KUANTITI_MAKS = 100000; // pagar keselamatan terhadap tersalah taip
+const HAD_TEMPAH_6J = 10;     // tempahan bagi satu akaun dalam 6 jam
+const HAD_PROFIL    = 40;     // semakan profil bagi satu akaun dalam 10 minit
+
+const SLIP_TUNGGU = 'BORANG STPU: menunggu slip';
+const SLIP_SIAP   = 'BORANG STPU: slip siap, e-mel dihantar';
+const SLIP_EMEL   = 'BORANG STPU: slip siap, e-mel belum dihantar';
+const SLIP_HENTI  = 'BORANG STPU: perlu tindakan admin';
+const MAKS_CUBAAN = 5;
+
+// nama = nilai lajur "Tempahan saya" yang sama dengan Google Form lama.
+const PRODUK = {
+  'anak-puyuh-pedaging':  { id: '1HbXJUqBOyu-dUixgaPNlFfZhPqLibq_AeVju2JfbYfU', gid: 1049901411, nama: 'ANAK PUYUH PEDAGING (IKTA)',  min: 100,  unit: 'ekor', telegram: TELEGRAM_PUYUH },
+  'telur-puyuh-pedaging': { id: '1v6nnt-6wFp4ha_QfjORBQ5Gh6gOg0p0VxKc-FSbG5qI', gid: 952460545,  nama: 'TELUR PUYUH PEDAGING BERNAS', min: 1000, unit: 'biji', telegram: TELEGRAM_PUYUH },
+  'anak-puyuh-penelur':   { id: '1eiHYWxtkdOrf9FU_vvutbESskAY9klFtWtKpsFYbM_s', gid: 970969483,  nama: 'ANAK PUYUH PENELUR',          min: 100,  unit: 'ekor', telegram: TELEGRAM_PUYUH },
+  'telur-puyuh-penelur':  { id: '1mmB7bVyPvAE4SPSoQp5EiSQUGxa9XgbMg63U90lexHA', gid: 1860060742, nama: 'TELUR PUYUH PENELUR BERNAS',  min: 1000, unit: 'biji', telegram: TELEGRAM_PUYUH },
+  'anak-ayam-kampung':    { id: '1kl6M-eDIJ7lHvX84sijOYdgJKbk4OLhW4Sk5eseLoz0', gid: 906497168,  nama: 'ANAK AYAM KAMPUNG',           min: 50,   unit: 'ekor', telegram: TELEGRAM_AYAM },
+  'telur-ayam-kampung':   { id: '131xIA9dGUmNc6CrWN-4R7N6t4f-bZQ9jSwx0pdzjMHg', gid: 182238238,  nama: 'TELUR AYAM KAMPUNG BERNAS',   min: 200,  unit: 'biji', telegram: TELEGRAM_AYAM, akuan: 'SAYA TIDAK BUAT SEBARANG BAYARAN BAGI TEMPAHAN INI' }
+};
+
+function gagal_(kod, mesej) { return { ok: false, kod: kod, mesej: mesej }; }
+
+// Token ID disahkan oleh Google; aud, iss, exp dan e-mel disemak semula di sini.
+function sahkanGoogle_(idToken) {
+  if (typeof idToken !== 'string' || idToken.length > 4000 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(idToken)) return null;
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  const p = JSON.parse(res.getContentText());
+  if (p.aud !== GOOGLE_CLIENT_ID) return null;
+  if (p.iss !== 'accounts.google.com' && p.iss !== 'https://accounts.google.com') return null;
+  if (!(Number(p.exp) > Date.now() / 1000)) return null;
+  if (String(p.email_verified) !== 'true') return null;
+  const email = String(p.email || '').trim().toLowerCase();
+  const sub = String(p.sub || '');
+  if (!email || !sub) return null;
+  return { email: email, sub: sub, emelGoogle: /@gmail\.com$/.test(email) || Boolean(p.hd) };
+}
+
+// Pulangkan profil lengkap, null jika belum daftar, atau ralat jika identiti bercanggah.
+function cariPembeli_(user) {
+  const rows = SpreadsheetApp.openById(DAFTAR_DB_ID).getSheets()[0].getDataRange().getValues();
+  let jumpa = null;
+  for (let i = 1; i < rows.length; i++) {
+    const sub = String(rows[i][8] || '');
+    const email = String(rows[i][3] || '').trim().toLowerCase();
+    if (sub !== user.sub && email !== user.email) continue;
+    if ((sub && sub !== user.sub) || (!sub && !user.emelGoogle) || jumpa) throw new Error('Konflik identiti akaun Google.');
+    jumpa = rows[i];
+  }
+  if (!jumpa) return null;
+  const ic = String(jumpa[2] || '').replace(/\D/g, '');
+  const p = { nama: String(jumpa[1] || '').trim(), ic: ic, tel: String(jumpa[4] || '').trim(), alamat: String(jumpa[5] || '').trim(), email: user.email };
+  return (p.nama && ic.length === IC_LENGTH && p.tel && p.alamat) ? p : null;
+}
+
+function handleProfil_(d) {
+  try {
+    const user = sahkanGoogle_(d.credential);
+    if (!user) return gagal_('LOGIN', 'Sesi log masuk tamat. Sila log masuk semula.');
+    if (!rateTick_(CacheService.getScriptCache(), 'rl_pf_' + digestKey_(user.sub), HAD_PROFIL)) return gagal_('HAD', 'Terlalu banyak cubaan. Cuba lagi sebentar.');
+    const p = cariPembeli_(user);
+    if (!p) return gagal_('DAFTAR', 'Akaun ini belum mendaftar STPU.');
+    return { ok: true, profil: { nama: p.nama, ic: '••••••-••-' + p.ic.slice(-4), tel: p.tel, alamat: p.alamat, email: p.email } };
+  } catch (err) {
+    Logger.log('handleProfil_: ' + err);
+    return gagal_('RALAT', 'Ralat sistem. Sila cuba lagi.');
+  }
+}
+
+function handleTempah_(d) {
+  try {
+    const user = sahkanGoogle_(d.credential);
+    if (!user) return gagal_('LOGIN', 'Sesi log masuk tamat. Sila log masuk semula.');
+    if (typeof d.produk !== 'string' || !Object.prototype.hasOwnProperty.call(PRODUK, d.produk)) return gagal_('PRODUK', 'Produk tidak sah.');
+    const produk = PRODUK[d.produk];
+    const jumlah = typeof d.jumlah === 'number' ? d.jumlah : NaN;
+    if (!Number.isInteger(jumlah) || jumlah < produk.min) return gagal_('JUMLAH', 'Tempahan minimum ialah ' + produk.min + ' ' + produk.unit + '.');
+    if (jumlah > KUANTITI_MAKS) return gagal_('JUMLAH', 'Jumlah terlalu besar. Sila hubungi admin.');
+    if (d.akuan !== true) return gagal_('AKUAN', 'Sila tandakan pengakuan tiada bayaran.');
+    if (typeof d.reqId !== 'string' || !/^[a-f0-9-]{36}$/.test(d.reqId)) return gagal_('RALAT', 'Permintaan tidak sah.');
+
+    const pembeli = cariPembeli_(user);
+    if (!pembeli) return gagal_('DAFTAR', 'Akaun ini belum mendaftar STPU.');
+
+    const rekod = simpanTempahan_(d, produk, jumlah, user, pembeli);
+    if (!rekod.ok || rekod.ulang) return rekod;
+
+    // Tempahan sudah selamat disimpan; kegagalan slip tidak membatalkannya.
+    let emel = false;
+    try { emel = siapkanSlip_(produk, rekod.baris); } catch (err) { Logger.log('Slip gagal: ' + err); }
+    return { ok: true, noTempahan: rekod.noTempahan, produk: produk.nama, jumlah: jumlah, unit: produk.unit, telegram: produk.telegram, emel: emel };
+  } catch (err) {
+    Logger.log('handleTempah_: ' + err);
+    return gagal_('RALAT', 'Ralat sistem. Sila cuba lagi.');
+  }
+}
+
+// Teks dari pengguna sentiasa disimpan sebagai teks biasa, bukan formula.
+function teks_(v) { return "'" + String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').trim(); }
+
+function lajur_(headers) {
+  const norm = headers.map(function(h) { return String(h || '').trim().toUpperCase(); });
+  const cari = function(awalan) {
+    const i = norm.findIndex(function(h) { return h.indexOf(awalan) === 0; });
+    if (i < 0) throw new Error('Lajur tidak dijumpai: ' + awalan);
+    return i + 1;
+  };
+  const l = {
+    email: cari('EMAIL ADDRESS'), nama: cari('NAMA PEMBELI'), ic: cari('NO. KAD PENGENALAN'), tel: cari('NOMBOR TELEFON'),
+    alamat: cari('ALAMAT PEMBELI'), produk: cari('TEMPAHAN SAYA'), jumlah: cari('JUMLAH TEMPAHAN'), no: cari('NO TEMPAHAN'),
+    akuan: cari('SAYA MENGAKU'), status: cari('STATUS TEMPAHAN'), slipId: cari('MERGED DOC ID'), slipUrl: cari('MERGED DOC URL'),
+    slipLink: cari('LINK TO MERGED DOC'), slipStatus: cari('DOCUMENT MERGE STATUS')
+  };
+  // A–H ditulis sekali gus, jadi susunannya mesti tepat. Lebih baik gagal daripada menulis di lajur salah.
+  if ([l.email, l.nama, l.ic, l.tel, l.alamat, l.produk, l.jumlah].join() !== '2,3,4,5,6,7,8' || norm[0] !== 'TIMESTAMP') throw new Error('Susunan lajur sheet telah berubah.');
+  return l;
+}
+
+function helaian_(produk) {
+  const sheet = SpreadsheetApp.openById(produk.id).getSheets().filter(function(s) { return s.getSheetId() === produk.gid; })[0];
+  if (!sheet) throw new Error('Tab tempahan tidak ditemui.');
+  return sheet;
+}
+
+function simpanTempahan_(d, produk, jumlah, user, pembeli) {
+  const cache = CacheService.getScriptCache();
+  const kunciReq = 'ord_' + digestKey_(user.sub + ':' + d.reqId);
+  const kunciSama = 'dup_' + digestKey_(user.sub + ':' + d.produk + ':' + jumlah);
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return gagal_('SIBUK', 'Sistem sibuk. Sila cuba lagi sebentar.');
+  try {
+    // Klik dua kali atau cubaan semula selepas talian terputus memulangkan tempahan yang sama.
+    const lama = cache.get(kunciReq) || cache.get(kunciSama);
+    if (lama) { const r = JSON.parse(lama); r.ulang = true; return r; }
+    if (!rateTick_(cache, 'rl_od_' + digestKey_(user.sub), HAD_TEMPAH_6J, 21600)) return gagal_('HAD', 'Had tempahan dicapai. Cuba lagi kemudian atau hubungi admin.');
+
+    const sheet = helaian_(produk);
+    const data = sheet.getDataRange().getDisplayValues();
+    const l = lajur_(data[0]);
+    let akhir = data.length;
+    while (akhir > 1 && data[akhir - 1].every(function(v) { return v === ''; })) akhir--;
+    const baris = akhir + 1;
+    if (baris > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), 1);
+
+    const ic = pembeli.ic.slice(0, 6) + '-' + pembeli.ic.slice(6, 8) + '-' + pembeli.ic.slice(8);
+    // Lajur NO TEMPAHAN ialah formula tatasusunan; jangan tulis di situ.
+    sheet.getRange(baris, 1, 1, 8).setValues([[new Date(), teks_(pembeli.email), teks_(pembeli.nama.toUpperCase()), teks_(ic), teks_(pembeli.tel), teks_(pembeli.alamat), produk.nama, jumlah]]);
+    sheet.getRange(baris, 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+    sheet.getRange(baris, l.akuan).setValue(produk.akuan || 'Ya');
+    sheet.getRange(baris, l.status).setValue('Baru');
+    sheet.getRange(baris, l.slipStatus).setValue(SLIP_TUNGGU);
+    SpreadsheetApp.flush();
+
+    const noTempahan = String(sheet.getRange(baris, l.no).getDisplayValue() || '');
+    const hasil = { ok: true, baris: baris, noTempahan: noTempahan, produk: produk.nama, jumlah: jumlah, unit: produk.unit, telegram: produk.telegram };
+    const awam = JSON.stringify({ ok: true, noTempahan: noTempahan, produk: produk.nama, jumlah: jumlah, unit: produk.unit, telegram: produk.telegram });
+    cache.put(kunciReq, awam, 21600);
+    cache.put(kunciSama, awam, 120);
+    return hasil;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function folderSlip_() {
+  const id = PropertiesService.getScriptProperties().getProperty(SLIP_FOLDER_PROP);
+  if (!id) throw new Error('Folder slip belum disediakan. Jalankan sediaBorangSekali().');
+  return DriveApp.getFolderById(id);
+}
+
+// Jana slip PDF daripada templat, tulis pautan ke sheet, kemudian hantar e-mel. Pulangkan true jika e-mel dihantar.
+function siapkanSlip_(produk, baris) {
+  const sheet = helaian_(produk);
+  const lebar = sheet.getLastColumn();
+  const l = lajur_(sheet.getRange(1, 1, 1, lebar).getDisplayValues()[0]);
+  const r = sheet.getRange(baris, 1, 1, lebar).getDisplayValues()[0];
+  const nilai = function(k) { return String(r[l[k] - 1] || '').trim(); };
+  const nama = nilai('nama'), tempahan = nilai('produk'), jumlah = nilai('jumlah'), no = nilai('no'), emel = nilai('email');
+  if (!nama || !no || !emel) throw new Error('Baris tempahan tidak lengkap.');
+
+  let pdf;
+  if (nilai('slipId')) {
+    pdf = DriveApp.getFileById(nilai('slipId'));
+  } else {
+    const folder = folderSlip_();
+    const tajuk = 'SLIP TEMPAH ' + tempahan + ' ' + nama + ' ' + no;
+    const salinan = DriveApp.getFileById(SLIP_TEMPLATE_ID).makeCopy(tajuk, folder);
+    try {
+      const slaid = SlidesApp.openById(salinan.getId());
+      slaid.replaceAllText('<<NAMA>>', nama, true);
+      slaid.replaceAllText('<<TEMPAHAN>>', tempahan, true);
+      slaid.replaceAllText('<<JUMLAH TEMPAHAN>>', jumlah, true);
+      slaid.replaceAllText('<<no tempahan>>', no, true);
+      slaid.saveAndClose();
+      pdf = folder.createFile(salinan.getAs(MimeType.PDF).setName(tajuk + '.pdf'));
+    } finally {
+      salinan.setTrashed(true);
+    }
+    sheet.getRange(baris, l.slipId).setValue(pdf.getId());
+    sheet.getRange(baris, l.slipUrl).setValue(pdf.getUrl());
+    sheet.getRange(baris, l.slipLink).setFormula('=HYPERLINK("' + pdf.getUrl() + '","SLIP ' + no.replace(/"/g, '') + '")');
+    sheet.getRange(baris, l.slipStatus).setValue(SLIP_EMEL);
+    SpreadsheetApp.flush();
+  }
+
+  // Hanya pembeli diberi akses; pautan slip tidak dibuka kepada umum.
+  try { pdf.addViewer(emel); } catch (err) { Logger.log('Kongsi slip gagal: ' + err); }
+
+  const cc = produk.telegram === TELEGRAM_PUYUH && emel.toLowerCase() !== EMEL_PEJABAT ? EMEL_PEJABAT : '';
+  if (MailApp.getRemainingDailyQuota() < (cc ? 2 : 1)) return false;
+  const surat = {
+    to: emel,
+    name: 'Tempahan Produk Unggas ITU',
+    subject: 'MAKLUMAT TEMPAHAN ' + nama + ' (' + no + ')',
+    body: 'SALAM SEJAHTERA ' + nama + '\n\nTEMPAHAN ANDA ' + tempahan + ' SEBANYAK ' + jumlah + ' ' + produk.unit.toUpperCase() + ' TELAH KAMI TERIMA DAN AKAN DIPROSES.\n' +
+      'NO. TEMPAHAN: ITU/' + no + '\n\nSILA MASUK DAN BERKUMPUL DI DALAM GROUP TELEGRAM TEMPAHAN\n' + produk.telegram + '\n\n' +
+      'SEMAK STATUS TEMPAHAN DI ' + PWA_URL + '\n\nTIADA BAYARAN DIPERLUKAN SEKARANG. BAYARAN DIBUAT SEMASA MENGAMBIL TEMPAHAN DI ITU.\n\nTERIMA KASIH',
+    attachments: [pdf.getBlob()]
+  };
+  if (cc) surat.cc = cc;
+  MailApp.sendEmail(surat);
+  sheet.getRange(baris, l.slipStatus).setValue(SLIP_SIAP + ' ' + Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'dd/MM/yyyy HH:mm'));
+  return true;
+}
+
+// Dipanggil setiap jam oleh semakPendaftaran(): siapkan slip atau e-mel yang tertangguh.
+function ulangSlipTertunggak_() {
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(PRODUK).forEach(function(kunci) {
+    const produk = PRODUK[kunci];
+    try {
+      const sheet = helaian_(produk);
+      const data = sheet.getDataRange().getValues();
+      const l = lajur_(data[0]);
+      for (let i = 1; i < data.length; i++) {
+        const st = String(data[i][l.slipStatus - 1] || '');
+        if (st !== SLIP_TUNGGU && st !== SLIP_EMEL) continue;
+        const masa = data[i][0] instanceof Date ? data[i][0].getTime() : 0;
+        if (Date.now() - masa < 10 * 60 * 1000) continue; // mungkin masih diproses
+        const key = 'slip_' + produk.gid + '_' + (i + 1) + '_' + masa;
+        const kali = Number(props.getProperty(key) || 0) + 1;
+        if (kali > MAKS_CUBAAN) {
+          sheet.getRange(i + 1, l.slipStatus).setValue(SLIP_HENTI);
+          props.deleteProperty(key);
+          continue;
+        }
+        props.setProperty(key, String(kali));
+        try { if (siapkanSlip_(produk, i + 1)) props.deleteProperty(key); } catch (e) { Logger.log('Slip ' + key + ': ' + e); }
+      }
+    } catch (e) { Logger.log('Ulang slip ' + kunci + ': ' + e); }
+  });
+}
+
+// Jalankan SEKALI dari editor: minta kebenaran, cipta folder slip tertutup dan sahkan susunan lajur.
+// Selamat dijalankan semula. Tidak menulis ke sheet tempahan.
+function sediaBorangSekali() {
+  UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=x', { muteHttpExceptions: true });
+  SlidesApp.openById(SLIP_TEMPLATE_ID).getSlides();
+  const props = PropertiesService.getScriptProperties();
+  if (!props.getProperty(SLIP_FOLDER_PROP)) {
+    const folder = DriveApp.createFolder('SLIP TEMPAHAN STPU (TERHAD)');
+    folder.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+    folder.addViewers(SLIP_ADMIN);
+    props.setProperty(SLIP_FOLDER_PROP, folder.getId());
+  }
+  Logger.log('Folder slip: ' + folderSlip_().getName() + ' / ' + folderSlip_().getSharingAccess());
+  Object.keys(PRODUK).forEach(function(k) {
+    const sheet = helaian_(PRODUK[k]);
+    Logger.log(k + ': ' + JSON.stringify(lajur_(sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0])));
+  });
+  Logger.log('SEDIA. Baki e-mel hari ini: ' + MailApp.getRemainingDailyQuota());
 }

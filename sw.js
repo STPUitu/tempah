@@ -1,8 +1,10 @@
 const CACHE_PREFIX = 'stpu-cache-';
-const CACHE_NAME = CACHE_PREFIX + 'v12';
+const CACHE_NAME = CACHE_PREFIX + 'v13';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  './app.js',
+  './tema.css',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -34,10 +36,6 @@ self.addEventListener('fetch', function(event) {
   url.search = '';
   if (!SHELL_URLS.has(url.href)) return;
 
-  const offline = () => caches.open(CACHE_NAME).then(cache => cache.match(url.href));
-  if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(offline));
-  } else {
-    event.respondWith(offline().then(response => response || fetch(event.request)));
-  }
+  // Rangkaian dahulu supaya index.html dan app.js sentiasa sepadan; cache hanya untuk luar talian.
+  event.respondWith(fetch(event.request).catch(() => caches.open(CACHE_NAME).then(cache => cache.match(url.href)).then(res => res || Response.error())));
 });
