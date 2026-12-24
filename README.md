@@ -15,7 +15,7 @@ Sistem Tempahan Produk Unggas (S.T.P.U) ialah aplikasi web ringkas, responsif, d
 Sistem ini dibina berasaskan ekosistem Google tanpa memerlukan pelayan (serverless) luaran, dengan **GitHub Pages** sebagai hos antara muka utama:
 
 1. **Frontend / PWA (`index.html`)**: Antara muka pengguna (*Single Page Application*) menggunakan HTML5, CSS3 (Plus Jakarta Sans, Font Awesome), dan JavaScript. Dihoskan di **GitHub Pages** (`stpuitu.github.io/tempah`) dan boleh dipasang ke skrin utama telefon ("Add to Home Screen") melalui `manifest.json` dan `sw.js` (service worker).
-2. **Borang Tempahan STPU**: Borang sendiri dalam `index.html` dan `app.js` (24 Dis 2026). Hanya akaun Google yang mendaftar STPU boleh menempah. Enam Google Form lama digantikan.
+2. **Borang Tempahan STPU**: Borang sendiri dalam `index.html` dan `app.js` (24 Dis 2026). Hanya akaun Google yang mendaftar STPU boleh menempah. Enam Google Form lama ditutup pada 24 Dis 2026.
 3. **Backend / API (`Code.gs`)**: Berjalan di atas **Google Apps Script** sebagai **API** sahaja. Endpoint `/exec` menerima POST JSON sebagai `text/plain` untuk carian silang produk menggunakan IC dan empat digit akhir telefon dan mengembalikan keputusan dalam format JSON. Melawat `/exec` tanpa parameter akan redirect terus ke `stpuitu.github.io/tempah`.
 4. **Pangkalan Data (Google Sheets)**: Setiap produk mempunyai fail Google Sheets tersendiri untuk menyimpan maklumat pelanggan, status tempahan, dan pautan slip pesanan.
 
