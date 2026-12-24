@@ -1,9 +1,11 @@
 const CACHE_PREFIX = 'stpu-cache-';
-const CACHE_NAME = CACHE_PREFIX + 'v13';
+const CACHE_NAME = CACHE_PREFIX + 'v14';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './app.js',
+  './telur.js',
+  './telur.css',
   './tema.css',
   './manifest.json',
   './icon-192.png',

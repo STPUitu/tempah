@@ -173,7 +173,7 @@ tiada perubahan backend diperlukan.
 
 ### `sw.js` — Strategi Cache
 
-- `stpu-cache-v13` menyimpan shell statik dalam skop `/tempah/`. Semua fail shell mencuba rangkaian dahulu supaya `index.html` dan `app.js` sentiasa sepadan; cache digunakan ketika luar talian sahaja.
+- `stpu-cache-v14` menyimpan shell statik dalam skop `/tempah/`. Semua fail shell mencuba rangkaian dahulu supaya `index.html` dan `app.js` sentiasa sepadan; cache digunakan ketika luar talian sahaja.
 - Permintaan POST semakan ke Apps Script melalui rangkaian. Semasa aktivasi, worker membersihkan versi cache lama berawalan `stpu-cache-`.
 - Naikkan versi `CACHE_NAME` apabila shell yang dicache berubah.
 
