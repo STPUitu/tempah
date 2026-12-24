@@ -15,7 +15,7 @@ Sistem Tempahan Produk Unggas (S.T.P.U) ialah aplikasi web ringkas, responsif, d
 Sistem ini dibina berasaskan ekosistem Google tanpa memerlukan pelayan (serverless) luaran, dengan **GitHub Pages** sebagai hos antara muka utama:
 
 1. **Frontend / PWA (`index.html`)**: Antara muka pengguna (*Single Page Application*) menggunakan HTML5, CSS3 (Plus Jakarta Sans, Font Awesome), dan JavaScript. Dihoskan di **GitHub Pages** (`stpuitu.github.io/tempah`) dan boleh dipasang ke skrin utama telefon ("Add to Home Screen") melalui `manifest.json` dan `sw.js` (service worker).
-2. **Borang Pengesahan**: Menggunakan Google Forms untuk mengutip data tempahan bagi mengelakkan isu limpahan trafik langsung ke pangkalan data.
+2. **Borang Tempahan STPU**: Borang sendiri dalam `index.html` dan `app.js` (24 Dis 2026). Hanya akaun Google yang mendaftar STPU boleh menempah. Enam Google Form lama digantikan.
 3. **Backend / API (`Code.gs`)**: Berjalan di atas **Google Apps Script** sebagai **API** sahaja. Endpoint `/exec` menerima POST JSON sebagai `text/plain` untuk carian silang produk menggunakan IC dan empat digit akhir telefon dan mengembalikan keputusan dalam format JSON. Melawat `/exec` tanpa parameter akan redirect terus ke `stpuitu.github.io/tempah`.
 4. **Pangkalan Data (Google Sheets)**: Setiap produk mempunyai fail Google Sheets tersendiri untuk menyimpan maklumat pelanggan, status tempahan, dan pautan slip pesanan.
 
@@ -26,7 +26,7 @@ Pengguna
   |
   v
 stpuitu.github.io/tempah (PWA, index.html)
-  |  - Senarai Produk -> Google Forms (tempahan)
+  |  - Karusel Produk -> borang STPU -> POST action=tempah (token ID Google)
   |  - Semakan Status -> fetch() ke Apps Script API
   v
 POST /exec  (Code.gs, doPost; JSON: action, ic, tel4)
@@ -42,6 +42,7 @@ Google Sheets (6 produk) -> JSON { ok, results: [...] }
 | Fail | Fungsi |
 | :--- | :--- |
 | `index.html` | Antara muka pengguna penuh (PWA) — Senarai Produk, Semakan Status (dengan timeline status visual), Maklumbalas. Dihoskan di GitHub Pages. |
+| `app.js`, `tema.css` | Logik halaman (karusel, borang, semakan) dan tema 3D. Skrip sebaris dihalang oleh CSP. |
 | `manifest.json` | Konfigurasi PWA (nama, ikon, `start_url`, mod `standalone`) untuk "Add to Home Screen". |
 | `sw.js` | Service worker — cache shell statik, navigasi network-first dan akses shell ketika luar talian. |
 | `icon-192.png`, `icon-512.png` | Ikon aplikasi S.T.P.U. |
@@ -91,11 +92,11 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 * **Hak Cipta © 2026 Institut Teknologi Unggas, JPV.**
 * Sistem ini menegaskan polisi tanpa ejen/orang tengah. Segala urus niaga dan bayaran hanya dilakukan secara bersemuka semasa pengambilan produk di lokasi Masjid Tanah, Melaka.
 
-- Pengguna mendaftar / log masuk di https://stpuitu.github.io/daftar/ (Google Sign-In). Penanda pendaftaran disimpan dalam `sessionStorage` pada tab yang sama.
-- Pengguna mengisi butiran terus dalam Google Forms. Pautan borang dibuka tanpa parameter yang mengandungi data peribadi. Akses pautan terus ditentukan oleh tetapan borang.
+- Pengguna mendaftar / log masuk di https://stpuitu.github.io/daftar/ (Google Sign-In). Token ID Google (sah 1 jam) disimpan dalam `sessionStorage` pada tab yang sama dan disahkan semula oleh server.
+- Nama, IC, telefon dan alamat diambil daripada DB Daftar di server. Pengguna hanya mengisi jumlah dan menandakan pengakuan tiada bayaran.
 - **Semakan pendaftaran (Dis 2026):** trigger `semakPendaftaran()` membandingkan tempahan baharu dengan DB Daftar dan merekodkan padanan yang tiada dalam tab `SEMAKAN_TAK_DAFTAR`. Larian pertama menetapkan garis dasar.
-- Apps Script web app menggunakan v35. Semakan menggunakan POST dan flag peralihan `ALLOW_LEGACY_GET` telah dibuang.
-- Cache service worker: `stpu-cache-v12`.
+- Apps Script web app menggunakan v37 (rollback: v36). Semakan menggunakan POST dan flag peralihan `ALLOW_LEGACY_GET` telah dibuang.
+- Cache service worker: `stpu-cache-v13`.
 
 ## Popup 3D dan loading (16 Disember 2026)
 
@@ -107,3 +108,21 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 - Permintaan semakan dihadkan: 8 semakan setiap IC dan 300 semakan keseluruhan bagi tetingkap 10 minit (`RATE_PER_IC`, `RATE_GLOBAL`, `RATE_WINDOW` dalam `Code.gs`). Melebihi had → `ok:false` + mesej "Terlalu banyak cubaan".
 - `MASK_PII=true` kini turut menutup nama (`AH•• BI•• AL••`) dan nota (10 aksara pertama), selain e-mel, telefon dan alamat. `slipUrl` dikekalkan kerana pembeli memerlukan pautan slip.
 - **Kunci kedua semakan (Dis 2026, GAS v35):** Semakan tempahan memerlukan `tel4` = 4 digit akhir no. telefon yang digunakan dalam borang tempahan. Tanpa `tel4` tepat 4 digit → `ok:false`; `tel4` salah → `ok:true, results:[]` (sama seperti tiada rekod, tidak mendedahkan IC wujud). Cache dikunci mengikut IC + tel4.
+
+## 📝 Borang tempahan dan slip (24 Disember 2026)
+
+**Aliran:** pilih kad produk → log masuk Google → `action=profil` menyemak pendaftaran STPU → isi jumlah → `action=tempah` → baris baharu dalam sheet produk → slip PDF → e-mel.
+
+- **Data:** lajur A–H, pengakuan dan status `Baru` ditulis ke tab respons yang sama seperti dahulu. `NO TEMPAHAN` kekal formula; jangan tulis di lajur itu dan **jangan padam baris**, kerana nombor tempahan mengikut nombor baris.
+- **Slip:** GAS menyalin templat Google Slides, menghasilkan PDF, mengisi empat lajur `Merged Doc`, dan menghantar e-mel. Autocrat hanya berjalan untuk Google Form, jadi ia tidak terlibat dalam borang ini.
+- **Folder slip:** `SLIP TEMPAHAN STPU (TERHAD)`, peribadi. ID disimpan dalam Script Property `SLIP_FOLDER_ID`. Hanya pembeli dan admin diberi akses.
+- **Slip tertangguh:** `semakPendaftaran()` (setiap jam) mencuba semula sehingga 5 kali, kemudian menandakan `perlu tindakan admin`.
+
+### Kawalan keselamatan
+
+- Token Google disahkan di server: `aud`, `iss`, `exp` dan `email_verified`.
+- Identiti pembeli tidak pernah diterima daripada pelayar. Kuantiti minimum dan produk disemak di server.
+- Had: 10 tempahan bagi satu akaun dalam 6 jam, 40 semakan profil dalam 10 minit, 24 semakan status bagi satu IC dalam 6 jam.
+- Klik dua kali atau cubaan semula menggunakan `reqId` yang sama dan tidak menghasilkan tempahan kedua. Tempahan serupa daripada akaun sama dalam 2 minit juga dianggap sama.
+- Teks pengguna disimpan sebagai teks biasa, bukan formula. Jika susunan lajur sheet berubah, tempahan ditolak dan tidak ditulis di lajur salah.
+- CSP tanpa skrip sebaris; halaman tidak boleh dibenamkan dalam laman lain.

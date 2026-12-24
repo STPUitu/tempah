@@ -173,7 +173,7 @@ tiada perubahan backend diperlukan.
 
 ### `sw.js` — Strategi Cache
 
-- `stpu-cache-v12` menyimpan shell statik dalam skop `/tempah/`. Navigasi mencuba rangkaian dahulu sebelum menggunakan shell tempatan jika luar talian. Aset shell yang lain diperoleh daripada cache dahulu.
+- `stpu-cache-v13` menyimpan shell statik dalam skop `/tempah/`. Semua fail shell mencuba rangkaian dahulu supaya `index.html` dan `app.js` sentiasa sepadan; cache digunakan ketika luar talian sahaja.
 - Permintaan POST semakan ke Apps Script melalui rangkaian. Semasa aktivasi, worker membersihkan versi cache lama berawalan `stpu-cache-`.
 - Naikkan versi `CACHE_NAME` apabila shell yang dicache berubah.
 
@@ -212,3 +212,15 @@ auto-detect tersalah pilih, set `AUTO_DETECT_COLS = false` dan bergantung pada
 ## ⚠️ Isu Diketahui
 
 - Sesetengah rekod tempahan lama (sebelum sistem "diproperkan") mempunyai ralat trigger emel `Invalid email: <<Email Address>>` pada skrip merge-dokumen berasingan (bukan sebahagian repo ini). Slip PDF tetap berjaya dijana (`slipUrl` terisi); hanya notifikasi emel automatik yang gagal untuk rekod tersebut. Tempahan baru (selepas sistem terkini) tidak terjejas.
+---
+
+## 📝 API borang tempahan (`doPost`)
+
+| Tindakan | Input | Respons berjaya |
+| :--- | :--- | :--- |
+| `profil` | `credential` | `{ ok, profil: { nama, ic (ditutup), tel, alamat, email } }` |
+| `tempah` | `credential`, `produk`, `jumlah` (nombor), `akuan: true`, `reqId` (UUID) | `{ ok, noTempahan, produk, jumlah, unit, telegram, emel }` |
+
+Kegagalan memulangkan `{ ok: false, kod, mesej }`. Kod: `LOGIN`, `DAFTAR`, `PRODUK`, `JUMLAH`, `AKUAN`, `HAD`, `SIBUK`, `RALAT`.
+
+`PRODUK` dalam `Code.gs` menyimpan ID sheet, `gid`, nama produk, minimum dan kumpulan Telegram. Harga rujukan dan minimum untuk paparan berada dalam `PRODUK` di `app.js`. Kemas kini kedua-duanya jika minimum berubah.

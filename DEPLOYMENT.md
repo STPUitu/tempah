@@ -114,7 +114,7 @@ Selepas setup awal, untuk membuat perubahan:
 | `Code.gs`, `appsscript.json` (API) | `git push` + `clasp push --force`, kemudian **Deploy → New version** di Apps Script Editor. |
 | Kedua-dua | Lakukan kedua-duanya secara berasingan seperti di atas. |
 
-> 💡 Service worker (`sw.js`) menggunakan `CACHE_NAME` semasa `stpu-cache-v12`. Jika membuat perubahan besar pada fail yang di-cache, naikkan versi `CACHE_NAME` supaya pengguna sedia ada menerima kemas kini.
+> 💡 Service worker (`sw.js`) menggunakan `CACHE_NAME` semasa `stpu-cache-v13`. Jika membuat perubahan besar pada fail yang di-cache, naikkan versi `CACHE_NAME` supaya pengguna sedia ada menerima kemas kini.
 
 ---
 
@@ -144,3 +144,11 @@ Peralihan ini selesai pada 16 Disember 2026. Deployment GAS v35 menggunakan POST
 2. Terbitkan frontend `tempah` dan sahkan semakan menggunakan POST dengan rekod ujian.
 3. Buang `ALLOW_LEGACY_GET`. Sahkan pautan GET lama memberikan mesej untuk membuka semula halaman rasmi.
 4. Terbitkan frontend `daftar` selepas `tempah` membaca penanda sesi baharu. Guna tab yang sama untuk aliran log masuk ke tempahan.
+
+## Kemas kini borang tempahan (24 Disember 2026)
+
+1. Tampal `Code.gs` ke projek **Tempahan Produk Unggas**, simpan, kemudian jalankan `sediaBorangSekali()`. Fungsi ini meminta kebenaran, mencipta folder slip terhad jika belum ada, dan menyemak lajur 6 sheet.
+2. **Deploy → Manage deployments → Edit → New version**. Isi Description. URL `/exec` mesti kekal.
+3. Terbitkan `tempah` dahulu, kemudian `daftar`.
+4. Naikkan `CACHE_NAME` dalam `sw.js` dan `?v=` bagi `app.js` serta `tema.css` pada setiap perubahan besar.
+5. Rollback API: pilih versi 36 dalam Manage deployments dan pulangkan `index.html` kepada commit `1a36abb`. Google Form lama perlu dibuka semula jika sudah ditutup.
