@@ -19,7 +19,7 @@ function showPage(name) {
     document.getElementById('semakResult').innerHTML = '';
     document.getElementById('inputIC').value = '';
     document.getElementById('inputTel4').value = '';
-
+    muatTempahanSaya();
   }
 
   if (name === 'utama') {
@@ -85,18 +85,23 @@ function tunggu(teks) { $('tungguTeks').textContent = teks; langkah('tunggu'); }
 function ralatBorang(teks) { $('borangRalat').textContent = teks || ''; $('borangRalat').hidden = !teks; }
 
 let gSedia = false;
-function paparGoogle(kali) {
+function paparGoogle(kali, sasaran) {
+  const el = $(sasaran || 'gBtn');
   if (!(window.google && google.accounts && google.accounts.id)) {
-    if ((kali || 0) > 80) { $('gBtn').textContent = 'Google Sign-In tidak dapat dimuatkan. Muat semula halaman ini.'; return; }
-    setTimeout(function() { paparGoogle((kali || 0) + 1); }, 100);
+    if ((kali || 0) > 80) { el.textContent = 'Google Sign-In tidak dapat dimuatkan. Muat semula halaman ini.'; return; }
+    setTimeout(function() { paparGoogle((kali || 0) + 1, sasaran); }, 100);
     return;
   }
   if (!gSedia) {
-    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: function(res) { simpanan('stpu_gcred', res.credential); if (borang.open) semakAkaun(); } });
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: function(res) {
+      simpanan('stpu_gcred', res.credential);
+      if (borang.open) semakAkaun();
+      else if ($('pageSemakan').classList.contains('active')) muatTempahanSaya();
+    } });
     gSedia = true;
   }
-  $('gBtn').replaceChildren();
-  google.accounts.id.renderButton($('gBtn'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'ms', width: 280 });
+  el.replaceChildren();
+  google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'ms', width: 280 });
 }
 
 function panggilApi(badan, had) {
@@ -107,6 +112,85 @@ function panggilApi(badan, had) {
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(badan)
   }).then(function(res) { return res.json(); }).finally(function() { clearTimeout(masa); });
+}
+
+// ============================================================
+// TEMPAHAN SAYA: senarai tempahan akaun Google yang log masuk.
+// Server mengesahkan token dan memadankan e-mel token sahaja; pelayar tidak menghantar e-mel/IC.
+// ============================================================
+let sayaGiliran = 0;
+function sayaMesej(teks, ikon) {
+  const box = document.createElement('div');
+  box.className = 'result-empty';
+  box.setAttribute('role', 'status');
+  const big = document.createElement('div');
+  big.className = 'big';
+  big.textContent = ikon || 'ℹ️';
+  box.append(big, document.createTextNode(teks));
+  $('sayaResult').replaceChildren(box);
+}
+function sayaLogKeluar() {
+  simpanan('stpu_gcred', '');
+  try { google.accounts.id.disableAutoSelect(); } catch (e) { /* abaikan */ }
+  muatTempahanSaya();
+}
+function muatTempahanSaya() {
+  const t = kelayakan();
+  const akaun = $('sayaAkaun');
+  if (!t) {
+    akaun.hidden = true;
+    $('gBtnSaya').hidden = false;
+    $('sayaResult').replaceChildren();
+    paparGoogle(0, 'gBtnSaya');
+    return;
+  }
+  $('gBtnSaya').hidden = true;
+  akaun.hidden = false;
+  const tukar = document.createElement('button');
+  tukar.type = 'button';
+  tukar.className = 'btn-back';
+  tukar.textContent = 'Tukar akaun';
+  tukar.addEventListener('click', sayaLogKeluar);
+  akaun.replaceChildren(document.createTextNode('Log masuk sebagai ' + emelToken(t) + ' '), tukar);
+  $('sayaResult').innerHTML = '<div class="loading-spinner" role="status"><span class="clay-loader" aria-hidden="true"><span></span><span></span><span></span></span><span>Memuatkan tempahan anda…</span></div>';
+  const giliranIni = ++sayaGiliran;
+  panggilApi({ action: 'tempahanSaya', credential: t }, 40000).then(function(r) {
+    if (giliranIni !== sayaGiliran) return;
+    if (!r || !r.ok) {
+      if (r && r.kod === 'LOGIN') { simpanan('stpu_gcred', ''); muatTempahanSaya(); return; }
+      sayaMesej((r && r.mesej) || 'Tempahan tidak dapat dimuatkan. Sila cuba lagi.', '⚠️');
+      return;
+    }
+    paparTempahanSaya(r.tempahan || [], r.lengkap === true);
+  }).catch(function() {
+    if (giliranIni === sayaGiliran) sayaMesej('Tempahan tidak dapat dimuatkan. Semak sambungan internet dan cuba lagi.', '⚠️');
+  });
+}
+function paparTempahanSaya(senarai, lengkap) {
+  const kotak = $('sayaResult');
+  if (!senarai.length) {
+    // "Tiada tempahan" hanya dipaparkan bila SEMUA sheet berjaya dibaca.
+    if (lengkap) sayaMesej('Tiada tempahan untuk akaun ini. Tempahan lama melalui Google Form boleh disemak dengan IC di bawah.', '📭');
+    else sayaMesej('Sebahagian rekod tidak dapat dibaca sekarang. Sila cuba sebentar lagi.', '⚠️');
+    return;
+  }
+  let html = '';
+  if (!lengkap) html += '<div class="result-empty" role="status">⚠️ Sebahagian rekod tidak dapat dibaca. Senarai ini mungkin tidak lengkap.</div>';
+  senarai.forEach(function(r, idx) {
+    const slipHref = safeUrl(r.slipUrl);
+    const slipHtml = slipHref
+      ? '<a class="btn-slip" href="' + esc(slipHref) + '" target="_blank" rel="noopener noreferrer"><i class="fas fa-file-alt"></i> Lihat Slip Tempahan</a>'
+      : '<span class="btn-slip-na"><i class="fas fa-clock"></i> Slip belum tersedia</span>';
+    html += '<div class="result-card" style="--i:' + idx + '">'
+      + '<div class="result-card-header"><div>'
+      + '<div class="result-produk">' + (esc(r.produk) || '—') + '</div>'
+      + '<div class="result-timestamp">' + esc(r.tarikh) + (r.noTempahan ? ' · No. ' + esc(r.noTempahan) : '') + '</div>'
+      + '</div><span class="status-badge ' + statusClass(r.status) + '">' + (esc(r.status) || 'Baru') + '</span></div>'
+      + statusTimeline(r.status)
+      + '<div class="result-body"><div class="result-field"><div class="rf-label">Jumlah</div><div class="rf-value">' + (esc(r.jumlah) || '—') + '</div></div></div>'
+      + '<div class="result-footer">' + slipHtml + '</div></div>';
+  });
+  kotak.innerHTML = html;
 }
 
 function idBaharu() {
