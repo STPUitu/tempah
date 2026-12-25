@@ -92,6 +92,7 @@ function doPost(e) {
       if (body && body.action === 'semak' && raw.length <= 512) return handleSemak_(body);
       if (body && body.action === 'profil') return jsonOutput_(handleProfil_(body));
       if (body && body.action === 'tempah') return jsonOutput_(handleTempah_(body));
+      if (body && body.action === 'tempahanSaya') return jsonOutput_(handleTempahanSaya_(body));
     }
   } catch (err) {
     // Badan permintaan mesti mengandungi objek JSON yang sah.
@@ -119,8 +120,12 @@ function handleSemak_(params) {
       return jsonOutput_({ ok: false, error: 'Terlalu banyak cubaan. Cuba lagi sebentar.', results: [] });
     }
 
-    const results = semakTempahan_(icRaw, tel4);
-    return jsonOutput_({ ok: true, results: results });
+    const hasil = semakTempahan_(icRaw, tel4);
+    // Jika ada sheet gagal dibaca, jangan biar pengguna sangka "tiada rekod".
+    if (!hasil.lengkap && !hasil.results.length) {
+      return jsonOutput_({ ok: false, error: 'Sebahagian rekod tidak dapat dibaca. Sila cuba sebentar lagi.', results: [] });
+    }
+    return jsonOutput_({ ok: true, lengkap: hasil.lengkap, results: hasil.results });
 
   } catch (err) {
     Logger.log('handleSemak_ error: ' + err);
@@ -147,22 +152,23 @@ function semakTempahan_(ic, tel4) {
   const tel4Bersih = String(tel4 || '').replace(/\D/g, '');
 
   // Guard: wajib 4 digit akhir telefon (kunci kedua).
-  if (tel4Bersih.length !== 4) return [];
+  if (tel4Bersih.length !== 4) return { lengkap: true, results: [] };
 
   // Guard: IC tak sah -> tak padan apa-apa (elak dump data).
-  if (icBersih.length !== IC_LENGTH) return [];
+  if (icBersih.length !== IC_LENGTH) return { lengkap: true, results: [] };
 
-  // Cache: elak baca 6 sheet berulang untuk IC yang sama.
+  // Cache: elak baca 6 sheet berulang untuk IC yang sama. Hanya bacaan lengkap disimpan.
   const cache = CacheService.getScriptCache();
-  const cacheKey = 'lookup_' + digestKey_(icBersih + ':' + tel4Bersih);
+  const cacheKey = 'lookup2_' + digestKey_(icBersih + ':' + tel4Bersih);
   if (CACHE_SECONDS > 0) {
     const cached = cache.get(cacheKey);
     if (cached) {
-      try { return JSON.parse(cached); } catch (e) { /* cache rosak, teruskan baca */ }
+      try { return { lengkap: true, results: JSON.parse(cached) }; } catch (e) { /* cache rosak, teruskan baca */ }
     }
   }
 
   const results = [];
+  let lengkap = true;
 
   SPREADSHEETS.forEach(function(cfg) {
     try {
@@ -198,16 +204,17 @@ function semakTempahan_(ic, tel4) {
         });
       }
     } catch (err) {
-      // Skip spreadsheet yang tak boleh diakses - jangan gagalkan carian penuh.
+      // Teruskan sheet lain, tetapi tandakan hasil sebagai tidak lengkap.
+      lengkap = false;
       Logger.log('Ralat spreadsheet ' + cfg.id + ': ' + err.toString());
     }
   });
 
-  if (CACHE_SECONDS > 0) {
+  if (CACHE_SECONDS > 0 && lengkap) {
     try { cache.put(cacheKey, JSON.stringify(results), CACHE_SECONDS); } catch (e) { /* abaikan */ }
   }
 
-  return results;
+  return { lengkap: lengkap, results: results };
 }
 
 // ============================================================
@@ -728,4 +735,124 @@ function sediaBorangSekali() {
     Logger.log(k + ': ' + JSON.stringify(lajur_(sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0])));
   });
   Logger.log('SEDIA. Baki e-mel hari ini: ' + MailApp.getRemainingDailyQuota());
+}
+
+// ============================================================
+// TEMPAHAN SAYA (Dis 2026): senarai tempahan bagi akaun Google yang log masuk.
+//   - E-mel diambil daripada token ID yang disahkan di server SAHAJA.
+//     E-mel atau IC yang dihantar oleh pelayar diabaikan sepenuhnya.
+//   - Tidak dipadankan melalui IC profil (IC ditaip sendiri, tidak disahkan).
+//   - Hanya medan ringkas dipulangkan: no. tempahan, tarikh, produk, jumlah, status, slip.
+//   - Jika mana-mana sheet gagal dibaca, lengkap=false supaya UI tidak papar "tiada tempahan".
+// ============================================================
+const HAD_SAYA_AKAUN = 20;   // permintaan bagi satu akaun Google dalam 10 minit
+const HAD_SAYA_SEMUA = 600;  // permintaan keseluruhan dalam 10 minit
+
+function handleTempahanSaya_(d) {
+  try {
+    const user = sahkanGoogle_(d.credential);
+    if (!user) return gagal_('LOGIN', 'Sesi log masuk tamat. Sila log masuk semula.');
+    const cache = CacheService.getScriptCache();
+    if (!rateTick_(cache, 'rl_ts_' + digestKey_(user.sub), HAD_SAYA_AKAUN)) return gagal_('HAD', 'Terlalu banyak cubaan. Cuba lagi sebentar.');
+    if (!rateTick_(cache, 'rl_ts_all', HAD_SAYA_SEMUA)) return gagal_('HAD', 'Sistem sibuk. Cuba lagi sebentar.');
+    if (!emelBolehDipercayai_(user)) return gagal_('DAFTAR', 'Sila daftar STPU dengan akaun ini dahulu.');
+    const hasil = tempahanIkutEmel_(user.email);
+    return { ok: true, lengkap: hasil.lengkap, tempahan: hasil.tempahan };
+  } catch (err) {
+    Logger.log('handleTempahanSaya_: ' + (err && err.message)); // tiada e-mel/IC dalam log
+    return gagal_('RALAT', 'Ralat sistem. Sila cuba lagi.');
+  }
+}
+
+// E-mel Gmail/Workspace kekal milik akaun itu. E-mel lain (akaun Google berdaftar dengan
+// e-mel luar) hanya diterima jika akaun yang sama (sub) sudah mendaftar STPU dengan e-mel itu.
+function emelBolehDipercayai_(user) {
+  if (user.emelGoogle) return true;
+  const rows = SpreadsheetApp.openById(DAFTAR_DB_ID).getSheets()[0].getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][8] || '') === user.sub && String(rows[i][3] || '').trim().toLowerCase() === user.email) return true;
+  }
+  return false;
+}
+
+// Pautan slip: hanya pautan Google Drive/Docs https. Akses sebenar tetap dikawal oleh Drive.
+function slipUrlSah_(v) {
+  const s = String(v || '').trim();
+  return /^https:\/\/(drive|docs)\.google\.com\//.test(s) ? s : '';
+}
+
+function tempahanIkutEmel_(email) {
+  const cache = CacheService.getScriptCache();
+  const kunci = 'saya_' + digestKey_(email);
+  if (CACHE_SECONDS > 0) {
+    const c = cache.get(kunci);
+    if (c) { try { return JSON.parse(c); } catch (e) { /* teruskan baca */ } }
+  }
+
+  const tempahan = [];
+  let lengkap = true;
+  SPREADSHEETS.forEach(function(cfg) {
+    try {
+      const data = SpreadsheetApp.openById(cfg.id).getSheets()[0].getDataRange().getValues();
+      if (!data.length) throw new Error('Sheet kosong');
+      const headers = data[0].map(function(h) { return String(h || '').trim().toUpperCase(); });
+      const iNo = headers.findIndex(function(h) { return h.indexOf('NO TEMPAHAN') === 0; });
+      const iStatus = resolveColIndex_(data[0], ['STATUS TEMPAHAN'], cfg.statusCol);
+      const iSlip = resolveColIndex_(data[0], ['SLIP TEMPAHAN', 'MERGED DOC'], cfg.slipCol);
+      for (let i = 1; i < data.length; i++) {
+        const r = data[i];
+        if (String(r[COL.EMAIL] || '').trim().toLowerCase() !== email) continue;
+        const t = r[COL.TIMESTAMP] instanceof Date ? r[COL.TIMESTAMP].getTime() : 0;
+        tempahan.push({
+          noTempahan: iNo >= 0 ? String(r[iNo] == null ? '' : r[iNo]) : '',
+          tarikh: formatTimestamp_(r[COL.TIMESTAMP]),
+          produk: String(r[COL.PRODUK] || ''),
+          jumlah: String(r[COL.KUANTITI] == null ? '' : r[COL.KUANTITI]),
+          status: normaliseStatus_(iStatus >= 0 ? r[iStatus] : '') || 'Baru',
+          slipUrl: slipUrlSah_(iSlip >= 0 ? r[iSlip] : ''),
+          _t: t
+        });
+      }
+    } catch (err) {
+      lengkap = false;
+      Logger.log('tempahanSaya: gagal baca ' + cfg.id + ': ' + (err && err.message));
+    }
+  });
+
+  tempahan.sort(function(a, b) { return b._t - a._t; });
+  tempahan.forEach(function(x) { delete x._t; });
+  const hasil = { lengkap: lengkap, tempahan: tempahan };
+  if (CACHE_SECONDS > 0 && lengkap) {
+    try { cache.put(kunci, JSON.stringify(hasil), CACHE_SECONDS); } catch (e) { /* abaikan */ }
+  }
+  return hasil;
+}
+
+// Jalankan manual dari editor. Log BILANGAN sahaja (tiada e-mel/IC) untuk menilai
+// bila carian IC + 4 digit telefon boleh dibuang.
+function kiraTanpaPadananEmel() {
+  const daftar = {};
+  SpreadsheetApp.openById(DAFTAR_DB_ID).getSheets()[0].getDataRange().getValues().slice(1).forEach(function(r) {
+    const e = String(r[3] || '').trim().toLowerCase();
+    if (e) daftar[e] = true;
+  });
+  const AKHIR = ['Selesai', 'Dibatalkan', 'Tidak Ambil'];
+  let jumlah = 0, kosong = 0, belumDaftar = 0, aktifBelumDaftar = 0;
+  SPREADSHEETS.forEach(function(cfg) {
+    const data = SpreadsheetApp.openById(cfg.id).getSheets()[0].getDataRange().getValues();
+    const iStatus = resolveColIndex_(data[0], ['STATUS TEMPAHAN'], cfg.statusCol);
+    for (let i = 1; i < data.length; i++) {
+      const r = data[i];
+      if (!r[COL.TIMESTAMP] && !r[COL.NAMA]) continue;
+      jumlah++;
+      const e = String(r[COL.EMAIL] || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { kosong++; continue; }
+      if (!daftar[e]) {
+        belumDaftar++;
+        if (AKHIR.indexOf(normaliseStatus_(iStatus >= 0 ? r[iStatus] : '')) < 0) aktifBelumDaftar++;
+      }
+    }
+  });
+  Logger.log('Jumlah tempahan: ' + jumlah + ' | e-mel kosong/tidak sah: ' + kosong +
+             ' | e-mel belum daftar STPU: ' + belumDaftar + ' | antaranya masih aktif: ' + aktifBelumDaftar);
 }
