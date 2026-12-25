@@ -590,7 +590,7 @@
       .clay-loader > span { animation: none; }
     }
   </style>
-  <link href="tema.css?v=15" rel="stylesheet">
+  <link href="tema.css?v=16" rel="stylesheet">
   <link href="telur.css?v=15" rel="stylesheet">
 </head>
 <body>
@@ -695,8 +695,14 @@
         <button class="btn-back" data-page="utama"><i class="fas fa-arrow-left"></i> Kembali</button>
         <div class="page-heading">🔍 Semakan Status Tempahan</div>
       </div>
+      <div class="semakan-form-card" id="sayaKad">
+        <p><strong>Tempahan Saya</strong> — log masuk dengan akaun Google yang anda gunakan untuk menempah.</p>
+        <div id="gBtnSaya"></div>
+        <div id="sayaAkaun" hidden></div>
+        <div id="sayaResult" aria-live="polite"></div>
+      </div>
       <div class="semakan-form-card">
-        <p>Masukkan <strong>No. Kad Pengenalan (IC)</strong> dan <strong>4 digit akhir no. telefon</strong> yang anda gunakan semasa membuat tempahan. Carian akan dibuat merentasi semua produk.</p>
+        <p>Tempahan lama melalui Google Form? Masukkan <strong>No. Kad Pengenalan (IC)</strong> dan <strong>4 digit akhir no. telefon</strong> yang anda gunakan semasa membuat tempahan. Carian akan dibuat merentasi semua produk.</p>
         <div class="input-row">
           <input class="input-ic" type="text" id="inputIC" placeholder="Contoh: 000000-00-0000" maxlength="14"
             autocomplete="off" inputmode="numeric">
@@ -857,7 +863,7 @@
   </div>
 
   <script src="telur.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </body>
