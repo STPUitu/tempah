@@ -168,10 +168,11 @@ function paparTempahanSaya(senarai, lengkap) {
   const kotak = $('sayaResult');
   if (!senarai.length) {
     // "Tiada tempahan" hanya dipaparkan bila SEMUA sheet berjaya dibaca.
-    if (lengkap) sayaMesej('Tiada tempahan untuk akaun ini. Tempahan lama melalui Google Form boleh disemak dengan IC di bawah.', '📭');
+    if (lengkap) sayaMesej('Tiada tempahan untuk akaun ini.', '📭');
     else sayaMesej('Sebahagian rekod tidak dapat dibaca sekarang. Sila cuba sebentar lagi.', '⚠️');
     return;
   }
+  sayaSenarai = senarai;
   let html = '';
   if (!lengkap) html += '<div class="result-empty" role="status">⚠️ Sebahagian rekod tidak dapat dibaca. Senarai ini mungkin tidak lengkap.</div>';
   senarai.forEach(function(r, idx) {
@@ -186,10 +187,96 @@ function paparTempahanSaya(senarai, lengkap) {
       + '</div><span class="status-badge ' + statusClass(r.status) + '">' + (esc(r.status) || 'Baru') + '</span></div>'
       + statusTimeline(r.status)
       + '<div class="result-body"><div class="result-field"><div class="rf-label">Jumlah</div><div class="rf-value">' + (esc(r.jumlah) || '—') + '</div></div></div>'
-      + '<div class="result-footer">' + slipHtml + '</div></div>';
+      + '<div class="result-footer">' + slipHtml + '</div>' + mbHtml(r, idx) + '</div>';
   });
   kotak.innerHTML = html;
 }
+
+// ============================================================
+// MAKLUM BALAS: dibuka bagi tempahan Selesai, sekali bagi setiap no. tempahan.
+// ============================================================
+let sayaSenarai = [];
+let mbSemasa = null;
+const MB_SOALAN = [
+  ['Sistem Tempahan memudahkan saya membuat tempahan', 'Sangat sukar', 'Sangat mudah'],
+  ['Sistem Semakan memudahkan saya membuat semakan', 'Sangat sukar', 'Sangat mudah'],
+  ['Saya berpuas hati dengan kualiti tempahan saya', 'Sangat tidak setuju', 'Sangat setuju'],
+  ['Saya akan terus membuat tempahan pada masa akan datang', 'Sangat tidak setuju', 'Sangat setuju'],
+  ['Saya akan mengesyorkan perkhidmatan ini kepada rakan-rakan penternak lain', 'Sangat tidak setuju', 'Sangat setuju']
+];
+function mbHtml(r, idx) {
+  if (r.mb === 'buka') return '<div class="mb-area"><button type="button" class="btn-mb" data-mb="' + idx + '"><i class="fas fa-star"></i> Beri Maklum Balas</button></div>';
+  if (r.mb === 'dihantar') return '<div class="mb-area"><span class="mb-ok">✅ Maklum balas dihantar. Terima kasih!</span></div>';
+  if (r.mb === 'tutup') return '<div class="mb-area"><span class="mb-tutup">🔒 Borang maklum balas dibuka selepas tempahan selesai diambil.</span></div>';
+  return '';
+}
+function mbRalat(teks) { $('mbRalat').textContent = teks || ''; $('mbRalat').hidden = !teks; }
+function bukaMaklumbalas(idx) {
+  const r = sayaSenarai[idx];
+  if (!r || r.mb !== 'buka') return;
+  mbSemasa = r;
+  $('mbSub').textContent = (r.produk || '—') + ' · No. ' + r.noTempahan + ' · ' + (r.tarikh || '');
+  $('mbUlasanBantu').textContent = r.mbJenis === 'ayam'
+    ? 'Ceritakan serba ringkas prestasi ternakan dalam masa sebulan dari hari pertama. Nyatakan berat ternakan jika ada.'
+    : 'Kongsikan pengalaman anda tentang kualiti produk dan perkhidmatan kami.';
+  const kotak = $('mbSoalan');
+  kotak.replaceChildren();
+  MB_SOALAN.forEach(function(q, i) {
+    const fs = document.createElement('fieldset'); fs.className = 'mb-q';
+    const lg = document.createElement('legend'); lg.textContent = (i + 1) + '. ' + q[0] + ' *'; fs.appendChild(lg);
+    const sk = document.createElement('div'); sk.className = 'mb-skala';
+    for (let n = 1; n <= 5; n++) {
+      const lb = document.createElement('label');
+      const inp = document.createElement('input'); inp.type = 'radio'; inp.name = 'mbS' + i; inp.value = String(n); inp.setAttribute('aria-label', q[0] + ': ' + n);
+      const sp = document.createElement('span'); sp.textContent = n;
+      lb.append(inp, sp); sk.appendChild(lb);
+    }
+    const hj = document.createElement('div'); hj.className = 'mb-hujung';
+    const a = document.createElement('span'); a.textContent = '1 = ' + q[1];
+    const b = document.createElement('span'); b.textContent = '5 = ' + q[2];
+    hj.append(a, b);
+    fs.append(sk, hj); kotak.appendChild(fs);
+  });
+  $('mbUlasan').value = ''; $('mbCadangan').value = '';
+  mbRalat('');
+  $('mbHantar').disabled = false;
+  $('mbDialog').showModal();
+}
+function tutupMaklumbalas() { $('mbDialog').close(); mbSemasa = null; }
+$('sayaResult').addEventListener('click', function(e) {
+  const b = e.target.closest('[data-mb]');
+  if (b) bukaMaklumbalas(Number(b.dataset.mb));
+});
+$('mbTutup').addEventListener('click', tutupMaklumbalas);
+$('mbBorang').addEventListener('change', function() { mbRalat(''); });
+$('mbBorang').addEventListener('submit', function(e) {
+  e.preventDefault();
+  if (!mbSemasa) return;
+  const skor = [];
+  for (let i = 0; i < MB_SOALAN.length; i++) {
+    const p = document.querySelector('input[name="mbS' + i + '"]:checked');
+    if (!p) { mbRalat('Sila jawab soalan ' + (i + 1) + '.'); return; }
+    skor.push(Number(p.value));
+  }
+  const ulasan = $('mbUlasan').value.trim(), cadangan = $('mbCadangan').value.trim();
+  if (ulasan.length < 3) { mbRalat('Sila tulis maklum balas anda.'); $('mbUlasan').focus(); return; }
+  if (!cadangan) { mbRalat('Sila tulis cadangan anda, atau tulis "Tiada".'); $('mbCadangan').focus(); return; }
+  const t = kelayakan();
+  if (!t) { tutupMaklumbalas(); muatTempahanSaya(); return; }
+  mbRalat('');
+  const btn = $('mbHantar');
+  btn.disabled = true; btn.textContent = 'Menghantar…';
+  panggilApi({ action: 'maklumbalas', credential: t, noTempahan: mbSemasa.noTempahan, skor: skor, maklumbalas: ulasan, cadangan: cadangan }, 60000).then(function(r) {
+    if (r && r.ok) { tutupMaklumbalas(); muatTempahanSaya(); return; }
+    if (r && r.kod === 'LOGIN') { simpanan('stpu_gcred', ''); tutupMaklumbalas(); muatTempahanSaya(); return; }
+    if (r && r.kod === 'DIHANTAR') { tutupMaklumbalas(); muatTempahanSaya(); return; }
+    mbRalat((r && r.mesej) || 'Maklum balas tidak dapat dihantar. Sila cuba lagi.');
+  }).catch(function() {
+    mbRalat('Tiada sambungan. Sila cuba lagi — maklum balas tidak akan direkod dua kali.');
+  }).finally(function() {
+    btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Hantar Maklum Balas';
+  });
+});
 
 function idBaharu() {
   if (crypto.randomUUID) return crypto.randomUUID();
