@@ -92,6 +92,7 @@ function doPost(e) {
       if (body && body.action === 'tempah') return jsonOutput_(handleTempah_(body));
       if (body && body.action === 'tempahanSaya') return jsonOutput_(handleTempahanSaya_(body));
       if (body && body.action === 'tempahAdmin') return jsonOutput_(handleTempahAdmin_(body));
+      if (body && body.action === 'maklumbalas') return jsonOutput_(handleMaklumbalas_(body));
     }
   } catch (err) {
     // Badan permintaan mesti mengandungi objek JSON yang sah.
@@ -822,7 +823,8 @@ function tempahanIkutEmel_(email) {
           jumlah: String(r[COL.KUANTITI] == null ? '' : r[COL.KUANTITI]),
           status: normaliseStatus_(iStatus >= 0 ? r[iStatus] : '') || 'Baru',
           slipUrl: slipUrlSah_(iSlip >= 0 ? r[iSlip] : ''),
-          _t: t
+          _t: t,
+          _ss: cfg.id
         });
       }
     } catch (err) {
@@ -832,7 +834,16 @@ function tempahanIkutEmel_(email) {
   });
 
   tempahan.sort(function(a, b) { return b._t - a._t; });
-  tempahan.forEach(function(x) { delete x._t; });
+  // Status borang maklum balas bagi setiap tempahan (dibuka selepas Selesai, sekali sahaja).
+  let dihantar = {};
+  try { dihantar = mbDihantar_(); } catch (err) { Logger.log('tempahanSaya: gagal baca maklum balas: ' + (err && err.message)); }
+  tempahan.forEach(function(x) {
+    const peta = MB_PETA[x._ss];
+    const no = String(x.noTempahan || '').trim().toUpperCase();
+    x.mbJenis = peta ? peta.jenis : '';
+    x.mb = (!no || !peta) ? 'tiada' : dihantar[no] ? 'dihantar' : /^selesai$/i.test(x.status) ? 'buka' : /^(dibatalkan|tidak ambil)$/i.test(x.status) ? 'tiada' : 'tutup';
+    delete x._t; delete x._ss;
+  });
   const hasil = { lengkap: lengkap, tempahan: tempahan };
   if (CACHE_SECONDS > 0 && lengkap) {
     try { cache.put(kunci, JSON.stringify(hasil), CACHE_SECONDS); } catch (e) { /* abaikan */ }
@@ -934,6 +945,142 @@ function handleTempahAdmin_(d) {
     return { ok: true, noTempahan: rekod.noTempahan, produk: produk.nama, jumlah: jumlah, unit: produk.unit, telegram: produk.telegram, emel: emelDihantar, slipUrl: slipUrl };
   } catch (err) {
     Logger.log('handleTempahAdmin_: ' + err);
+    return gagal_('RALAT', 'Ralat sistem. Sila cuba lagi.');
+  }
+}
+
+
+// ============================================================
+// MAKLUM BALAS PEMBELI (dalam Tempahan Saya)
+// Borang dibuka bagi setiap tempahan berstatus Selesai, sekali sahaja bagi setiap no. tempahan.
+// Jawapan ditulis ke tab sedia ada (dahulu Google Form) dalam spreadsheet maklum balas.
+// Lajur dicari ikut tajuk; susunan lajur tidak diubah. Lajur "NO TEMPAHAN" ditambah di hujung jika tiada.
+// ============================================================
+const MB_SS_ID = '1lmgqxrP1XpaUe5vSqxlf-nQ9JwtMXOnuXmJh2HQ2NPY';
+const MB_TAB = { telur: 1367062394, puyuh: 901732472, ayam: 374231095 };
+// Sheet tempahan -> tab maklum balas + jawapan "Maklumat Tempahan" (ikut pilihan Google Form asal)
+const MB_PETA = {
+  '131xIA9dGUmNc6CrWN-4R7N6t4f-bZQ9jSwx0pdzjMHg': { jenis: 'telur', label: 'TELUR BERNAS AYAM KAMPUNG' },
+  '1kl6M-eDIJ7lHvX84sijOYdgJKbk4OLhW4Sk5eseLoz0': { jenis: 'ayam',  label: 'D.O.C Ayam Kampung' },
+  '1v6nnt-6wFp4ha_QfjORBQ5Gh6gOg0p0VxKc-FSbG5qI': { jenis: 'telur', label: 'TELUR BERNAS PUYUH PEDAGING IKTA' },
+  '1HbXJUqBOyu-dUixgaPNlFfZhPqLibq_AeVju2JfbYfU': { jenis: 'puyuh', label: 'D.O.Q Puyuh Pedaging (IKTA)' },
+  '1mmB7bVyPvAE4SPSoQp5EiSQUGxa9XgbMg63U90lexHA': { jenis: 'telur', label: 'TELUR BERNAS PUYUH PENELUR' },
+  '1eiHYWxtkdOrf9FU_vvutbESskAY9klFtWtKpsFYbM_s': { jenis: 'puyuh', label: 'D.O.Q Puyuh Penelur' }
+};
+const MB_LAJUR = [['masa', 'TIMESTAMP'], ['emel', 'EMAIL'], ['nama', 'NAMA PENUH'], ['produk', 'MAKLUMAT TEMPAHAN'],
+  ['s1', 'SISTEM TEMPAHAN'], ['s2', 'SISTEM SEMAKAN'], ['s3', 'SAYA BERPUAS HATI'], ['s4', 'SAYA AKAN TERUS'], ['s5', 'SAYA AKAN MENGESYORKAN'],
+  ['maklumbalas', 'MAKLUMBALAS'], ['cadangan', 'CADANGAN']];
+const HAD_MB = 10; // cubaan hantar bagi satu akaun dalam 10 minit
+
+function mbTab_(ss, jenis) {
+  const sh = ss.getSheets().filter(function(x) { return x.getSheetId() === MB_TAB[jenis]; })[0];
+  if (!sh) throw new Error('Tab maklum balas tidak ditemui: ' + jenis);
+  return sh;
+}
+
+function mbLajur_(headers) {
+  const norm = headers.map(function(h) { return String(h || '').trim().toUpperCase(); });
+  const l = {};
+  MB_LAJUR.forEach(function(p) {
+    const i = norm.findIndex(function(h) { return h.indexOf(p[1]) === 0; });
+    if (i < 0) throw new Error('Lajur maklum balas tidak dijumpai: ' + p[1]);
+    l[p[0]] = i;
+  });
+  l.no = norm.indexOf('NO TEMPAHAN');
+  return l;
+}
+
+// Set no. tempahan yang sudah ada maklum balas (semua 3 tab).
+function mbDihantar_(ss) {
+  ss = ss || SpreadsheetApp.openById(MB_SS_ID);
+  const set = {};
+  Object.keys(MB_TAB).forEach(function(j) {
+    const sh = mbTab_(ss, j);
+    const lastRow = sh.getLastRow(), lastCol = sh.getLastColumn();
+    if (lastRow < 2 || lastCol < 1) return;
+    const hdr = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function(h) { return String(h || '').trim().toUpperCase(); });
+    const i = hdr.indexOf('NO TEMPAHAN');
+    if (i < 0) return;
+    sh.getRange(2, i + 1, lastRow - 1, 1).getValues().forEach(function(r) {
+      const v = String(r[0] || '').trim().toUpperCase();
+      if (v) set[v] = true;
+    });
+  });
+  return set;
+}
+
+// Cari tempahan milik e-mel ini mengikut no. tempahan (baca terus, tanpa cache).
+function cariTempahanSendiri_(email, no) {
+  for (let k = 0; k < SPREADSHEETS.length; k++) {
+    const cfg = SPREADSHEETS[k];
+    const data = SpreadsheetApp.openById(cfg.id).getSheets()[0].getDataRange().getValues();
+    if (!data.length) continue;
+    const headers = data[0].map(function(h) { return String(h || '').trim().toUpperCase(); });
+    const iNo = headers.findIndex(function(h) { return h.indexOf('NO TEMPAHAN') === 0; });
+    const iStatus = resolveColIndex_(data[0], ['STATUS TEMPAHAN'], cfg.statusCol);
+    if (iNo < 0) continue;
+    for (let i = 1; i < data.length; i++) {
+      const r = data[i];
+      if (String(r[iNo] || '').trim().toUpperCase() !== no) continue;
+      if (String(r[COL.EMAIL] || '').trim().toLowerCase() !== email) return null;
+      return { ss: cfg.id, status: normaliseStatus_(iStatus >= 0 ? r[iStatus] : '') || 'Baru', nama: String(r[COL.NAMA] || '').trim() };
+    }
+  }
+  return null;
+}
+
+function handleMaklumbalas_(d) {
+  try {
+    const user = sahkanGoogle_(d.credential);
+    if (!user) return gagal_('LOGIN', 'Sesi log masuk tamat. Sila log masuk semula.');
+    const cache = CacheService.getScriptCache();
+    if (!rateTick_(cache, 'rl_mb_' + digestKey_(user.sub), HAD_MB)) return gagal_('HAD', 'Terlalu banyak cubaan. Cuba lagi sebentar.');
+    if (!emelBolehDipercayai_(user)) return gagal_('DAFTAR', 'Sila daftar STPU dengan akaun ini dahulu.');
+
+    const no = String(d.noTempahan || '').trim().toUpperCase();
+    if (!/^[A-Z]{2,6}\d{3,6}$/.test(no)) return gagal_('RALAT', 'Tempahan tidak sah.');
+    const skor = Array.isArray(d.skor) ? d.skor : [];
+    if (skor.length !== 5 || !skor.every(function(n) { return Number.isInteger(n) && n >= 1 && n <= 5; })) return gagal_('SKOR', 'Sila jawab semua soalan bintang (1 hingga 5).');
+    const ulasan = String(d.maklumbalas || '').replace(/\s+/g, ' ').trim();
+    const cadangan = String(d.cadangan || '').replace(/\s+/g, ' ').trim();
+    if (ulasan.length < 3 || ulasan.length > 1000) return gagal_('MAKLUMBALAS', 'Sila tulis maklum balas anda (3 hingga 1,000 aksara).');
+    if (cadangan.length < 1 || cadangan.length > 1000) return gagal_('CADANGAN', 'Sila tulis cadangan anda, atau tulis "Tiada".');
+
+    const t = cariTempahanSendiri_(user.email, no);
+    if (!t) return gagal_('TIADA', 'Tempahan tidak dijumpai untuk akaun ini.');
+    if (!/^selesai$/i.test(t.status)) return gagal_('BELUM', 'Borang maklum balas dibuka selepas tempahan selesai diambil.');
+    const peta = MB_PETA[t.ss];
+    if (!peta) return gagal_('RALAT', 'Produk tidak disokong.');
+
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) return gagal_('SIBUK', 'Sistem sibuk. Sila cuba lagi sebentar.');
+    try {
+      const ss = SpreadsheetApp.openById(MB_SS_ID);
+      if (mbDihantar_(ss)[no]) return gagal_('DIHANTAR', 'Maklum balas untuk tempahan ini telah dihantar. Terima kasih!');
+      const sh = mbTab_(ss, peta.jenis);
+      let lebar = sh.getLastColumn();
+      const l = mbLajur_(sh.getRange(1, 1, 1, lebar).getValues()[0]);
+      if (l.no < 0) { sh.getRange(1, lebar + 1).setValue('NO TEMPAHAN'); l.no = lebar; lebar++; }
+      const baris = new Array(lebar).fill('');
+      baris[l.masa] = new Date();
+      baris[l.emel] = user.email;
+      baris[l.nama] = teks_(t.nama.toUpperCase());
+      baris[l.produk] = peta.label;
+      [l.s1, l.s2, l.s3, l.s4, l.s5].forEach(function(c, i) { baris[c] = skor[i]; });
+      baris[l.maklumbalas] = teks_(ulasan);
+      baris[l.cadangan] = teks_(cadangan);
+      baris[l.no] = no;
+      const r = sh.getLastRow() + 1;
+      sh.getRange(r, 1, 1, lebar).setValues([baris]);
+      sh.getRange(r, l.masa + 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+    }
+    cache.remove('saya_' + digestKey_(user.email));
+    return { ok: true };
+  } catch (err) {
+    Logger.log('handleMaklumbalas_: ' + (err && err.message));
     return gagal_('RALAT', 'Ralat sistem. Sila cuba lagi.');
   }
 }
