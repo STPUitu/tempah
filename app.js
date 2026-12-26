@@ -17,8 +17,6 @@ function showPage(name) {
 
   if (name === 'semakan') {
     document.getElementById('semakResult').innerHTML = '';
-    document.getElementById('inputIC').value = '';
-    document.getElementById('inputTel4').value = '';
     muatTempahanSaya();
   }
 
@@ -627,10 +625,7 @@ document.getElementById('pop3d').addEventListener('close', function(event) {
   event.currentTarget.replaceChildren();
 });
 
-$('inputIC').addEventListener('input', function() { formatIC(this); });
-$('inputTel4').addEventListener('input', function() { this.value = this.value.replace(/\D/g, ''); });
-[$('inputIC'), $('inputTel4')].forEach(function(el) { el.addEventListener('keydown', function(e) { if (e.key === 'Enter') cariTempahan(); }); });
-$('btnCari').addEventListener('click', cariTempahan);
+// Carian IC + telefon ditutup (Dis 2026): semakan hanya melalui Tempahan Saya (Google Sign-In).
 
 // Kembali dari halaman Daftar: buka semula borang produk yang dipilih.
 if (dariPautan) bukaTempahan(dariPautan);
