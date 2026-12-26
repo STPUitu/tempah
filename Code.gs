@@ -74,9 +74,6 @@ function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
 
   if (action === 'semak') {
-    if (PropertiesService.getScriptProperties().getProperty('ALLOW_LEGACY_GET') === 'true') {
-      return handleSemak_(e.parameter);
-    }
     return jsonOutput_({ ok: false, error: 'Sila buka semula halaman semakan STPU.', results: [] });
   }
 
@@ -89,7 +86,8 @@ function doPost(e) {
     const raw = (e && e.postData && e.postData.contents) || '';
     if (raw.length <= 6000) {
       const body = JSON.parse(raw);
-      if (body && body.action === 'semak' && raw.length <= 512) return handleSemak_(body);
+      // Carian IC + telefon ditutup (Dis 2026). Semakan hanya melalui tempahanSaya (Google Sign-In).
+      if (body && body.action === 'semak') return jsonOutput_({ ok: false, error: 'Carian IC telah ditutup. Sila log masuk Google di bahagian Tempahan Saya.', results: [] });
       if (body && body.action === 'profil') return jsonOutput_(handleProfil_(body));
       if (body && body.action === 'tempah') return jsonOutput_(handleTempah_(body));
       if (body && body.action === 'tempahanSaya') return jsonOutput_(handleTempahanSaya_(body));
