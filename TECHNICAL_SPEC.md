@@ -224,3 +224,33 @@ auto-detect tersalah pilih, set `AUTO_DETECT_COLS = false` dan bergantung pada
 Kegagalan memulangkan `{ ok: false, kod, mesej }`. Kod: `LOGIN`, `DAFTAR`, `PRODUK`, `JUMLAH`, `AKUAN`, `HAD`, `SIBUK`, `RALAT`.
 
 `PRODUK` dalam `Code.gs` menyimpan ID sheet, `gid`, nama produk, minimum dan kumpulan Telegram. Harga rujukan dan minimum untuk paparan berada dalam `PRODUK` di `app.js`. Kemas kini kedua-duanya jika minimum berubah.
+
+---
+
+## 📝 API (keadaan 26 Disember 2026, GAS v42)
+
+Semua permintaan: `POST` ke `/exec`, badan JSON sebagai `text/plain`, maksimum 6,000 aksara.
+
+| `action` | Pengesahan | Respons berjaya | Kod ralat utama |
+|---|---|---|---|
+| `tempahanSaya` | token Google (`credential`) | `{ ok, lengkap, tempahan:[{ noTempahan, tarikh, produk, jumlah, status, slipUrl, mb, mbJenis }] }` | `LOGIN`, `HAD`, `DAFTAR`, `RALAT` |
+| `maklumbalas` | token Google | `{ ok:true }` | `LOGIN`, `HAD`, `DAFTAR`, `SKOR`, `MAKLUMBALAS`, `CADANGAN`, `TIADA`, `BELUM`, `DIHANTAR`, `SIBUK`, `RALAT` |
+| `profil`, `tempah` | token Google | (tidak berubah) | — |
+| `tempahAdmin` | HMAC `sig` atas `ts + '.' + data` (kunci `ADMIN_HMAC`), `ts` ±2 minit, e-mel admin dalam `ADMIN_STPU` | `{ ok, noTempahan, produk, jumlah, unit, telegram, emel, slipUrl }` | `AUTH`, `PRODUK`, `JUMLAH`, `SUMBER`, `NAMA`, `IC`, `TEL`, `ALAMAT`, `EMEL`, `HAD` |
+| `semak` | — | **Ditutup** — `{ ok:false, error:"Carian IC telah ditutup…" }` | — |
+
+**`maklumbalas` — badan:** `{ credential, noTempahan, skor:[5 nombor 1–5], maklumbalas, cadangan }`. Server mencari tempahan itu dalam 6 sheet (mesti milik e-mel token dan berstatus `Selesai`), kemudian menulis di bawah kunci skrip (`LockService`).
+
+**Pemetaan maklum balas (`MB_PETA`):**
+
+| Sheet tempahan | Tab maklum balas (gid) | "Maklumat Tempahan" |
+|---|---|---|
+| Anak Ayam Kampung | D.O.C Ayam Kampung (374231095) | `D.O.C Ayam Kampung` |
+| Anak Puyuh Pedaging / Penelur | D.O.Q Puyuh (901732472) | `D.O.Q Puyuh Pedaging (IKTA)` / `D.O.Q Puyuh Penelur` |
+| Telur Bernas Ayam Kampung / Puyuh Pedaging / Puyuh Penelur | Telur Bernas (1367062394) | `TELUR BERNAS AYAM KAMPUNG` / `… PUYUH PEDAGING IKTA` / `… PUYUH PENELUR` |
+
+Lajur dicari ikut awalan tajuk: `TIMESTAMP`, `EMAIL`, `NAMA PENUH`, `MAKLUMAT TEMPAHAN`, `SISTEM TEMPAHAN`, `SISTEM SEMAKAN`, `SAYA BERPUAS HATI`, `SAYA AKAN TERUS`, `SAYA AKAN MENGESYORKAN`, `MAKLUMBALAS`, `CADANGAN`, `NO TEMPAHAN`. Jika tajuk tidak dijumpai, hantaran ditolak (`RALAT`) dan tiada data ditulis.
+
+**Rekod admin (`tempahAdmin`):** menggunakan `simpanTempahan_` dan `siapkanSlip_` yang sama dengan tempahan online. `opts.nota` ditulis ke lajur `NOTA ADMIN`. Jika tiada e-mel pembeli, slip tetap dijana dan status slip menjadi `BORANG STPU: slip siap, tiada e-mel pembeli (direkod admin)` (tidak dicuba semula).
+
+**Script Properties:** `SLIP_FOLDER_ID`, `ADMIN_HMAC` (64 aksara hex, sama nilai dengan `TEMPAHAN_HMAC` di GAS Admin), `semak_*` (checkpoint lama).
