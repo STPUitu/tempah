@@ -152,3 +152,18 @@ Peralihan ini selesai pada 16 Disember 2026. Deployment GAS v35 menggunakan POST
 3. Terbitkan `tempah` dahulu, kemudian `daftar`.
 4. Naikkan `CACHE_NAME` dalam `sw.js` dan `?v=` bagi `app.js` serta `tema.css` pada setiap perubahan besar.
 5. Rollback API: pilih versi 37 dalam Manage deployments dan pulangkan `index.html` kepada commit `1a36abb`. Google Form lama perlu dibuka semula jika sudah ditutup.
+
+## Sejarah deployment & rollback (Disember 2026)
+
+| Versi GAS | Tarikh | Perubahan | PWA |
+|---|---|---|---|
+| v39 | 25 Dis | `tempahanSaya` | v16 |
+| v40 | 26 Dis | tutup `semak` (carian IC) | v17 |
+| v41 | 26 Dis | `tempahAdmin` (rekod admin + slip tanpa e-mel) | — |
+| v42 | 26 Dis | `maklumbalas` + status borang dalam `tempahanSaya` | v18 |
+
+**Rollback:** Deploy → Manage deployments → Edit → pilih versi sebelumnya (URL `/exec` kekal). Frontend: revert commit berkaitan dan naikkan `CACHE_NAME` dalam `sw.js`.
+
+**Tukar kunci HMAC (jika disyaki bocor):** jana nilai rawak 64 aksara hex, kemas kini **serentak** `ADMIN_HMAC` (projek Tempahan Produk Unggas) dan `TEMPAHAN_HMAC` (projek ADMIN STPU ITU) dalam Project Settings → Script Properties. Tiada deploy semula diperlukan.
+
+**Ujian selepas deploy (26 Dis 2026, PASS):** rekod admin → slip + e-mel; status Selesai → e-mel dengan peringatan maklum balas; Tempahan Saya → Beri Maklum Balas → baris dalam tab betul; hantaran kedua & tempahan orang lain ditolak. Data dummy dipadam dari hujung sheet selepas ujian.
