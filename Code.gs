@@ -91,6 +91,7 @@ function doPost(e) {
       if (body && body.action === 'profil') return jsonOutput_(handleProfil_(body));
       if (body && body.action === 'tempah') return jsonOutput_(handleTempah_(body));
       if (body && body.action === 'tempahanSaya') return jsonOutput_(handleTempahanSaya_(body));
+      if (body && body.action === 'tempahAdmin') return jsonOutput_(handleTempahAdmin_(body));
     }
   } catch (err) {
     // Badan permintaan mesti mengandungi objek JSON yang sah.
@@ -459,6 +460,7 @@ const SLIP_TUNGGU = 'BORANG STPU: menunggu slip';
 const SLIP_SIAP   = 'BORANG STPU: slip siap, e-mel dihantar';
 const SLIP_EMEL   = 'BORANG STPU: slip siap, e-mel belum dihantar';
 const SLIP_HENTI  = 'BORANG STPU: perlu tindakan admin';
+const SLIP_TANPA_EMEL = 'BORANG STPU: slip siap, tiada e-mel pembeli (direkod admin)';
 const MAKS_CUBAAN = 5;
 
 // nama = nilai lajur "Tempahan saya" yang sama dengan Google Form lama.
@@ -575,17 +577,19 @@ function helaian_(produk) {
   return sheet;
 }
 
-function simpanTempahan_(d, produk, jumlah, user, pembeli) {
+function simpanTempahan_(d, produk, jumlah, user, pembeli, opts) {
+  opts = opts || {};
   const cache = CacheService.getScriptCache();
   const kunciReq = 'ord_' + digestKey_(user.sub + ':' + d.reqId);
-  const kunciSama = 'dup_' + digestKey_(user.sub + ':' + d.produk + ':' + jumlah);
+  // IC dimasukkan supaya admin yang merekod dua pembeli berbeza (produk & jumlah sama) tidak tersalah dianggap klik berganda.
+  const kunciSama = 'dup_' + digestKey_(user.sub + ':' + d.produk + ':' + jumlah + ':' + pembeli.ic);
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return gagal_('SIBUK', 'Sistem sibuk. Sila cuba lagi sebentar.');
   try {
     // Klik dua kali atau cubaan semula selepas talian terputus memulangkan tempahan yang sama.
     const lama = cache.get(kunciReq) || cache.get(kunciSama);
     if (lama) { const r = JSON.parse(lama); r.ulang = true; return r; }
-    if (!rateTick_(cache, 'rl_od_' + digestKey_(user.sub), HAD_TEMPAH_6J, 21600)) return gagal_('HAD', 'Had tempahan dicapai. Cuba lagi kemudian atau hubungi admin.');
+    if (!rateTick_(cache, 'rl_od_' + digestKey_(user.sub), opts.had || HAD_TEMPAH_6J, opts.tempoh || 21600)) return gagal_('HAD', 'Had tempahan dicapai. Cuba lagi kemudian atau hubungi admin.');
 
     const sheet = helaian_(produk);
     const data = sheet.getDataRange().getDisplayValues();
@@ -597,11 +601,15 @@ function simpanTempahan_(d, produk, jumlah, user, pembeli) {
 
     const ic = pembeli.ic.slice(0, 6) + '-' + pembeli.ic.slice(6, 8) + '-' + pembeli.ic.slice(8);
     // Lajur NO TEMPAHAN ialah formula tatasusunan; jangan tulis di situ.
-    sheet.getRange(baris, 1, 1, 8).setValues([[new Date(), teks_(pembeli.email), teks_(pembeli.nama.toUpperCase()), teks_(ic), teks_(pembeli.tel), teks_(pembeli.alamat), produk.nama, jumlah]]);
+    sheet.getRange(baris, 1, 1, 8).setValues([[new Date(), pembeli.email ? teks_(pembeli.email) : '', teks_(pembeli.nama.toUpperCase()), teks_(ic), teks_(pembeli.tel), teks_(pembeli.alamat), produk.nama, jumlah]]);
     sheet.getRange(baris, 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
     sheet.getRange(baris, l.akuan).setValue(produk.akuan || 'Ya');
     sheet.getRange(baris, l.status).setValue('Baru');
     sheet.getRange(baris, l.slipStatus).setValue(SLIP_TUNGGU);
+    if (opts.nota) {
+      const iNota = data[0].map(function(h) { return String(h || '').trim().toUpperCase(); }).indexOf('NOTA ADMIN');
+      if (iNota >= 0) sheet.getRange(baris, iNota + 1).setValue(teks_(String(opts.nota).slice(0, 500)));
+    }
     SpreadsheetApp.flush();
 
     const noTempahan = String(sheet.getRange(baris, l.no).getDisplayValue() || '');
@@ -640,7 +648,7 @@ function siapkanSlip_(produk, baris) {
   const r = sheet.getRange(baris, 1, 1, lebar).getDisplayValues()[0];
   const nilai = function(k) { return String(r[l[k] - 1] || '').trim(); };
   const nama = nilai('nama'), tempahan = nilai('produk'), jumlah = nilai('jumlah'), no = nilai('no'), emel = nilai('email');
-  if (!nama || !no || !emel) throw new Error('Baris tempahan tidak lengkap.');
+  if (!nama || !no) throw new Error('Baris tempahan tidak lengkap.');
 
   let pdf;
   if (nilai('slipId')) {
@@ -665,6 +673,12 @@ function siapkanSlip_(produk, baris) {
     sheet.getRange(baris, l.slipLink).setFormula('=HYPERLINK("' + pdf.getUrl() + '","SLIP ' + no.replace(/"/g, '') + '")');
     sheet.getRange(baris, l.slipStatus).setValue(SLIP_EMEL);
     SpreadsheetApp.flush();
+  }
+
+  // Tempahan direkod admin tanpa e-mel pembeli: slip disimpan dalam folder tertutup untuk admin sahaja.
+  if (!emel) {
+    sheet.getRange(baris, l.slipStatus).setValue(SLIP_TANPA_EMEL);
+    return false;
   }
 
   // Hanya pembeli diberi akses; pautan slip tidak dibuka kepada umum.
@@ -853,4 +867,73 @@ function kiraTanpaPadananEmel() {
   });
   Logger.log('Jumlah tempahan: ' + jumlah + ' | e-mel kosong/tidak sah: ' + kosong +
              ' | e-mel belum daftar STPU: ' + belumDaftar + ' | antaranya masih aktif: ' + aktifBelumDaftar);
+}
+
+
+// ============================================================
+// TEMPAHAN DIREKOD ADMIN (bagi pihak pembeli yang tidak biasa guna sistem)
+// Dipanggil oleh GAS Admin sahaja (pelayan ke pelayan), ditandatangani HMAC-SHA256.
+// Kunci rahsia: Script Properties ADMIN_HMAC di sini, TEMPAHAN_HMAC di GAS Admin (nilai sama).
+// ============================================================
+const ADMIN_HMAC_PROP = 'ADMIN_HMAC';
+const ADMIN_STPU = ['tempahanitu@gmail.com', 'burn.kajang@gmail.com', 'nuradibah@dvs.gov.my'];
+const SUMBER_ADMIN = ['Walk-in', 'WhatsApp', 'Telefon'];
+const HAD_REKOD_ADMIN = 30; // rekod bagi satu admin dalam 10 minit
+
+function samaMasa_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  let beza = 0;
+  for (let i = 0; i < a.length; i++) beza |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return beza === 0;
+}
+
+function handleTempahAdmin_(d) {
+  try {
+    const kunci = PropertiesService.getScriptProperties().getProperty(ADMIN_HMAC_PROP);
+    if (!kunci || kunci.length < 32 || typeof d.sig !== 'string' || typeof d.ts !== 'number' || typeof d.data !== 'string' || d.data.length > 3000) return gagal_('AUTH', 'Tidak dibenarkan.');
+    if (Math.abs(Date.now() - d.ts) > 120000) return gagal_('AUTH', 'Permintaan tamat tempoh. Cuba lagi.');
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(d.ts + '.' + d.data, kunci));
+    if (!samaMasa_(sig, d.sig)) return gagal_('AUTH', 'Tidak dibenarkan.');
+
+    const x = JSON.parse(d.data);
+    const admin = String(x.admin || '').toLowerCase();
+    if (ADMIN_STPU.indexOf(admin) < 0) return gagal_('AUTH', 'Tidak dibenarkan.');
+    if (typeof x.produk !== 'string' || !Object.prototype.hasOwnProperty.call(PRODUK, x.produk)) return gagal_('PRODUK', 'Produk tidak sah.');
+    const produk = PRODUK[x.produk];
+    const jumlah = typeof x.jumlah === 'number' ? x.jumlah : NaN;
+    if (!Number.isInteger(jumlah) || jumlah < produk.min) return gagal_('JUMLAH', 'Tempahan minimum ialah ' + produk.min + ' ' + produk.unit + '.');
+    if (jumlah > KUANTITI_MAKS) return gagal_('JUMLAH', 'Jumlah terlalu besar.');
+    if (typeof x.reqId !== 'string' || !/^[a-f0-9-]{36}$/.test(x.reqId)) return gagal_('RALAT', 'Permintaan tidak sah.');
+    if (SUMBER_ADMIN.indexOf(x.sumber) < 0) return gagal_('SUMBER', 'Sila pilih sumber tempahan.');
+
+    const nama = String(x.nama || '').replace(/\s+/g, ' ').trim();
+    const ic = String(x.ic || '').replace(/\D/g, '');
+    const tel = String(x.tel || '').replace(/\D/g, '');
+    const alamat = String(x.alamat || '').replace(/\s+/g, ' ').trim();
+    const emel = String(x.emel || '').trim().toLowerCase();
+    if (nama.length < 3 || nama.length > 100) return gagal_('NAMA', 'Sila isi nama penuh pembeli.');
+    if (ic.length !== IC_LENGTH) return gagal_('IC', 'No. IC mesti 12 digit.');
+    if (!/^(60|0)1\d{7,9}$/.test(tel) && !/^(60|0)[3-9]\d{7,8}$/.test(tel)) return gagal_('TEL', 'No. telefon tidak sah.');
+    if (alamat.length < 5 || alamat.length > 300) return gagal_('ALAMAT', 'Sila isi alamat pembeli.');
+    if (emel && (emel.length > 100 || !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(emel))) return gagal_('EMEL', 'Format e-mel pembeli tidak sah.');
+
+    const user = { sub: 'admin:' + admin, email: admin };
+    const pembeli = { email: emel, nama: nama, ic: ic, tel: tel, alamat: alamat };
+    const nota = 'Direkod oleh admin ' + admin + ' · Sumber: ' + x.sumber + (emel ? '' : ' · Tiada e-mel pembeli');
+    const rekod = simpanTempahan_({ reqId: x.reqId, produk: x.produk }, produk, jumlah, user, pembeli, { had: HAD_REKOD_ADMIN, tempoh: 600, nota: nota });
+    if (!rekod.ok || rekod.ulang) return rekod;
+
+    let emelDihantar = false, slipUrl = '';
+    try {
+      emelDihantar = siapkanSlip_(produk, rekod.baris);
+      const sheet = helaian_(produk);
+      const l = lajur_(sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]);
+      slipUrl = slipUrlSah_(sheet.getRange(rekod.baris, l.slipUrl).getDisplayValue());
+    } catch (err) { Logger.log('Slip admin gagal: ' + err); }
+    return { ok: true, noTempahan: rekod.noTempahan, produk: produk.nama, jumlah: jumlah, unit: produk.unit, telegram: produk.telegram, emel: emelDihantar, slipUrl: slipUrl };
+  } catch (err) {
+    Logger.log('handleTempahAdmin_: ' + err);
+    return gagal_('RALAT', 'Ralat sistem. Sila cuba lagi.');
+  }
 }
