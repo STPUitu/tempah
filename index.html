@@ -539,6 +539,31 @@
       .result-card:hover { transform: none; }
     }
 
+    /* Maklum balas dalam Tempahan Saya */
+    .mb-area { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cfe3d4; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn-mb { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; border: 0; cursor: pointer;
+      background: linear-gradient(#ffd85a, #ffbf1f); color: #3b2a00; font-weight: 800; font-size: 13px; font-family: inherit;
+      box-shadow: inset 0 2px 3px #fff8, inset 0 -3px 0 #c9900066, 0 3px 8px #0002; }
+    .btn-mb:hover { filter: brightness(1.04); }
+    .mb-ok { font-size: 12.5px; font-weight: 800; color: #1b6b35; }
+    .mb-tutup { font-size: 11.5px; color: var(--text-muted); font-style: italic; }
+    .mb-card { width: min(560px, 100%); position: relative; padding: 22px 22px 20px; }
+    .mb-card h3 { margin: 0 0 2px; font-size: 18px; color: #12324a; }
+    .mb-sub { font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px; }
+    .mb-q { margin: 0 0 14px; padding: 0; border: 0; }
+    .mb-q legend { font-size: 13.5px; font-weight: 800; color: #1f3b2a; margin-bottom: 6px; padding: 0; }
+    .mb-skala { display: flex; gap: 6px; }
+    .mb-skala label { flex: 1; text-align: center; cursor: pointer; }
+    .mb-skala input { position: absolute; opacity: 0; pointer-events: none; }
+    .mb-skala span { display: block; padding: 9px 0; border-radius: 12px; background: #fff; border: 1.5px solid #cfe3d4; font-weight: 800; font-size: 15px; color: #35523f; transition: all .12s; }
+    .mb-skala input:checked + span { background: linear-gradient(#ffd85a, #ffbf1f); border-color: #e0a800; color: #3b2a00; transform: translateY(-1px); box-shadow: 0 3px 6px #0002; }
+    .mb-skala input:focus-visible + span { outline: 3px solid #2e7d32; outline-offset: 2px; }
+    .mb-hujung { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-muted); margin-top: 3px; }
+    .mb-card textarea { width: 100%; min-height: 80px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #cfe3d4; font: inherit; font-size: 14px; resize: vertical; box-sizing: border-box; }
+    .mb-bantu { font-size: 11.5px; color: var(--text-muted); margin: 2px 0 6px; }
+    .mb-ralat { background: #fdecea; color: #8a1c1c; border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 700; margin: 8px 0; }
+    .mb-hantar { width: 100%; justify-content: center; padding: 12px; font-size: 15px; margin-top: 6px; }
+
     body:has(dialog.clay-dialog[open]) { overflow: hidden; }
     dialog.clay-dialog {
       position: fixed; inset: 0; margin: 0; padding: 16px;
@@ -590,7 +615,7 @@
       .clay-loader > span { animation: none; }
     }
   </style>
-  <link href="tema.css?v=17" rel="stylesheet">
+  <link href="tema.css?v=18" rel="stylesheet">
   <link href="telur.css?v=15" rel="stylesheet">
 </head>
 <body>
@@ -720,58 +745,41 @@
     </div>
 
     <div class="maklum-grid">
-
-      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSeP3Mm1mUZ2t5tYZaWCHwsJesPG0lRA_o0-oEvxpcl-Dv_4PA/viewform" target="_blank" rel="noopener noreferrer">
+      <div class="maklum-card" style="cursor:default;">
         <div class="maklum-card-top">
-          <div class="maklum-icon"><i class="fas fa-egg"></i></div>
+          <div class="maklum-icon"><i class="fas fa-star"></i></div>
           <div class="maklum-title-wrap">
             <div class="maklum-category">Maklumbalas Prestasi</div>
-            <h3>TELUR BERNAS</h3>
+            <h3>BERI MAKLUM BALAS</h3>
           </div>
         </div>
         <div class="maklum-card-desc">
-          Kongsikan pengalaman anda mengenai kualiti, kesegaran dan perkhidmatan bagi produk <strong>Telur Bernas</strong> yang ditempah.
+          Borang maklum balas kini berada dalam <strong>Tempahan Saya</strong>. Log masuk dengan akaun Google anda, kemudian tekan <strong>⭐ Beri Maklum Balas</strong> pada tempahan yang telah <strong>Selesai</strong> diambil. Setiap tempahan boleh diberi maklum balas sekali.
         </div>
         <div class="maklum-card-bottom">
-          <div class="btn-maklum-action"><i class="fas fa-star"></i> Isi Borang Maklumbalas</div>
+          <button type="button" class="btn-maklum-action" data-page="semakan" style="border:0;cursor:pointer;font:inherit;"><i class="fas fa-search"></i> Buka Tempahan Saya</button>
         </div>
-      </a>
-
-      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSdlHEHDBYHI2IzkjyDMTTMQpT48ikmOVZnSB3GDwMrrFQxpew/viewform" target="_blank" rel="noopener noreferrer">
-        <div class="maklum-card-top">
-          <div class="maklum-icon"><i class="fas fa-kiwi-bird"></i></div>
-          <div class="maklum-title-wrap">
-            <div class="maklum-category">Maklumbalas Prestasi</div>
-            <h3>PUYUH</h3>
-          </div>
-        </div>
-        <div class="maklum-card-desc">
-          Kongsikan pengalaman anda mengenai kualiti, kesihatan dan perkhidmatan bagi produk <strong>Puyuh</strong> (anak puyuh / telur puyuh) yang ditempah.
-        </div>
-        <div class="maklum-card-bottom">
-          <div class="btn-maklum-action"><i class="fas fa-star"></i> Isi Borang Maklumbalas</div>
-        </div>
-      </a>
-
-      <a class="maklum-card" href="https://docs.google.com/forms/d/e/1FAIpQLSe6qJb7vXta-qEwRrOZWPlTw6ntvWHMmOf1rXcBw5_pGQJDww/viewform" target="_blank" rel="noopener noreferrer">
-        <div class="maklum-card-top">
-          <div class="maklum-icon"><i class="fas fa-dove"></i></div>
-          <div class="maklum-title-wrap">
-            <div class="maklum-category">Maklumbalas Prestasi</div>
-            <h3>AYAM KAMPUNG</h3>
-          </div>
-        </div>
-        <div class="maklum-card-desc">
-          Kongsikan pengalaman anda mengenai kualiti, kesihatan dan perkhidmatan bagi produk <strong>Ayam Kampung</strong> (anak ayam / telur) yang ditempah.
-        </div>
-        <div class="maklum-card-bottom">
-          <div class="btn-maklum-action"><i class="fas fa-star"></i> Isi Borang Maklumbalas</div>
-        </div>
-      </a>
-
+      </div>
     </div>
   </div>
 
+
+  <dialog class="clay-dialog" id="mbDialog" aria-labelledby="mbTajuk">
+    <form class="clay-panel mb-card" id="mbBorang" novalidate>
+      <button type="button" class="pop3d-close" id="mbTutup" aria-label="Tutup">✕</button>
+      <h3 id="mbTajuk">⭐ Maklum Balas Tempahan</h3>
+      <div class="mb-sub" id="mbSub">—</div>
+      <div id="mbSoalan"></div>
+      <label for="mbUlasan" class="mb-q" style="display:block;"><span style="font-size:13.5px;font-weight:800;color:#1f3b2a;">Maklumbalas *</span></label>
+      <div class="mb-bantu" id="mbUlasanBantu"></div>
+      <textarea id="mbUlasan" maxlength="1000" required></textarea>
+      <label for="mbCadangan" class="mb-q" style="display:block;margin-top:12px;"><span style="font-size:13.5px;font-weight:800;color:#1f3b2a;">Cadangan *</span></label>
+      <div class="mb-bantu">Berikan cadangan anda untuk penambahbaikan. Tulis "Tiada" jika tiada.</div>
+      <textarea id="mbCadangan" maxlength="1000" required style="min-height:60px;"></textarea>
+      <div class="mb-ralat" id="mbRalat" role="alert" hidden></div>
+      <button type="submit" class="btn-slip mb-hantar" id="mbHantar"><i class="fas fa-paper-plane"></i> Hantar Maklum Balas</button>
+    </form>
+  </dialog>
 
   <dialog class="clay-dialog" id="borangDialog" aria-labelledby="borangTajuk">
     <div class="modal clay-panel borang">
@@ -851,7 +859,7 @@
   </div>
 
   <script src="telur.js?v=15"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 </body>
