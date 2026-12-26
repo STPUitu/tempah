@@ -134,3 +134,34 @@ Sila rujuk fail [**`DEPLOYMENT.md`**](./DEPLOYMENT.md) untuk panduan lengkap lan
 **Pautan terus ke produk:** `/tempah/#anak-ayam-kampung` (atau kunci lain dalam `PRODUK`) membuka borang produk itu. Digunakan oleh kad produk di halaman utama.
 
 **Akses slip:** `kongsiSlip_` memberi akses kepada pembeli melalui Advanced Service **Drive v3** tanpa e-mel "Item shared with you". Service ini mesti kekal dalam senarai Services projek GAS (rujuk `appsscript.json`).
+
+---
+
+## 🆕 Kemas kini 25–26 Disember 2026 (ringkasan)
+
+| Perkara | Status | Versi |
+|---|---|---|
+| **Tempahan Saya** — selepas log masuk Google, pembeli nampak semua tempahan sendiri (6 produk) | Live | GAS v39, PWA v16 |
+| **Carian IC + 4 digit telefon** | **Ditutup** (26 Dis) — semakan hanya melalui Tempahan Saya | GAS v40, PWA v17 |
+| **Rekod tempahan oleh admin** (walk-in / WhatsApp / telefon) — action `tempahAdmin`, dipanggil oleh GAS Admin sahaja (HMAC) | Live | GAS v41 |
+| **Maklum balas dalam Tempahan Saya** — borang dibuka bagi tempahan **Selesai**, sekali bagi setiap no. tempahan | Live | GAS v42, PWA v18 |
+| 3 Google Form maklum balas (Telur Bernas, Puyuh, Ayam Kampung) | **Ditutup** (26 Dis), mesej tunjuk ke Tempahan Saya | — |
+
+> Bahagian "Semakan Tempahan (Dis 2026)" di atas (IC + tel4) kini **sejarah sahaja**. Server membalas `semak` dengan mesej "Carian IC telah ditutup".
+
+### Tempahan Saya + Maklum balas
+
+- Server mengesahkan token Google (`aud`, `iss`, `exp`, `email_verified`) dan memadankan **e-mel token sahaja**. E-mel/IC daripada pelayar diabaikan.
+- Setiap tempahan membawa `mb`: `buka` (Selesai, belum diisi) · `dihantar` · `tutup` (belum Selesai) · `tiada` (Dibatalkan / Tidak Ambil).
+- Borang: 5 soalan skala 1–5 (sama seperti Google Form asal), **Maklumbalas** dan **Cadangan** (wajib, maks 1,000 aksara).
+- Jawapan ditulis ke tab sedia ada dalam spreadsheet *BORANG MAKLUMBALAS PRESTASI TELUR BERNAS (Responses)*; lajur dicari **ikut tajuk** (susunan tidak diubah). Lajur **`NO TEMPAHAN`** ditambah di hujung tab pada hantaran pertama dan digunakan untuk menghalang hantaran kedua.
+- Tempahan baru (produk sama, tarikh lain) mendapat borang baru sendiri.
+- Halaman ⭐ Maklum Balas kini menunjukkan pembeli ke Tempahan Saya.
+
+### Keselamatan (keadaan semasa)
+
+- Tiada pangkalan data SQL — "SQL injection" tidak berkaitan. Teks pengguna disimpan sebagai teks biasa (`'` di hadapan) supaya formula (`= + - @`) tidak dijalankan.
+- Had cubaan: Tempahan Saya 20/10 minit/akaun (600 keseluruhan), maklum balas 10/10 minit/akaun, tempahan 10/6 jam/akaun, rekod admin 30/10 minit/admin.
+- `tempahAdmin` hanya menerima permintaan bertandatangan **HMAC-SHA256** (tempoh sah 2 minit) daripada GAS Admin. Kunci dalam Script Properties `ADMIN_HMAC` (tidak disimpan dalam repo).
+- Ujian serangan live 26 Dis 2026: token palsu, tandatangan palsu, rentetan SQL, badan > 6,000 aksara, bukan JSON, action tidak wujud — **semua ditolak tanpa data**.
+- ⚠️ **Jangan padam baris di tengah sheet tempahan** — `NO TEMPAHAN` ialah formula ikut nombor baris. Hanya baris di **hujung** selamat dipadam.
